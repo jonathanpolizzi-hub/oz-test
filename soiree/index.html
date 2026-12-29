@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>La Grande Soirée</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",system-ui,sans-serif;color:#1d1d1f;background:linear-gradient(160deg,#fff4ec,#f5f5f7 40%,#eef0ff);min-height:100vh;padding:20px 16px;text-align:center}
+body>*,#set,#play{max-width:430px;margin-left:auto;margin-right:auto}
+h1{font-size:30px;letter-spacing:-.8px;font-weight:700}small{color:#86868b;display:block}
+p{color:#515154}
+.r{display:flex;gap:10px;margin-bottom:10px}
+button{border:0;border-radius:999px;padding:15px;font-family:inherit;font-weight:600;font-size:17px;cursor:pointer;width:100%;color:#1d1d1f;background:#fff;box-shadow:0 4px 16px #0000000f}
+button:active{transform:scale(.97)}
+button:disabled{opacity:.4}
+.ch .on{background:#1d1d1f;color:#fff}
+.sc{display:grid;grid-template-columns:repeat(var(--n,2),1fr);gap:8px;margin:16px 0}
+.sc div{background:#ffffffb8;backdrop-filter:blur(20px);border-radius:22px;padding:12px 4px;font-size:13px;color:#6e6e73;box-shadow:0 6px 20px #0000000d}
+.sc b{display:block;font-size:34px;color:#1d1d1f;letter-spacing:-1px}
+.av{display:grid!important;place-items:center;width:40px;height:40px;border-radius:50%!important;margin:0 auto 6px;color:#fff;font-weight:700;padding:0!important;box-shadow:none!important}
+#msg{min-height:30px;font-size:19px;font-weight:600;margin:10px 0}
+#buz{width:230px;height:230px;border-radius:50%;margin:14px auto 30px;display:block;font-size:40px;font-weight:800;color:#fff;background:radial-gradient(circle at 35% 28%,#ffb199,#ff3b6b 55%,#d6247a);box-shadow:0 0 0 14px #ff3b6b1c,0 22px 45px #ff3b6b66}
+#buz:disabled{filter:grayscale(.7);opacity:.45}
+#go,#start{background:#007aff;color:#fff}
+#val{display:flex;position:fixed;inset:0;max-width:none;z-index:2;flex-direction:column;justify-content:center;align-items:center;padding:24px;background:linear-gradient(170deg,#ffe3d3,#f8eaff 55%,#dfe9ff)}
+#big{width:150px;height:150px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:68px;font-weight:700;border:6px solid #fff;box-shadow:0 20px 45px #0003;animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.3);opacity:0}}
+#val h2{font-size:34px;letter-spacing:-1px;margin:10px 0 0}
+#val .btns{display:flex;gap:10px;width:100%;max-width:400px;margin-top:22px}
+#ok{background:#34c759;color:#fff}#ko{color:#ff3b30}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+input{width:100%;border:0;border-radius:16px;padding:14px;font-size:17px;text-align:center;margin:6px 0 12px;box-shadow:0 4px 16px #0000000f;background:#fff;color:#1d1d1f}
+.card{background:#ffffffc8;border-radius:22px;padding:14px;margin:12px 0;box-shadow:0 6px 20px #0000000d}
+#qr{width:180px;margin:10px auto}#qr img,#qr canvas{width:180px!important;height:180px!important}
+a.wa{display:block;border-radius:999px;padding:15px;font-weight:600;background:#25d366;color:#fff;text-decoration:none;margin-bottom:10px}
+.blue,#go{background:#007aff;color:#fff}
+#val[hidden]{display:none!important}
+</style></head><body>
+<h1>La Grande Soirée</h1><small id="net">Connexion…</small>
+<div id="home"><button id="new" class="blue" style="margin:18px 0">+ Créer une partie</button><div class="card"><b>Parties jouées</b><div id="hist"></div></div></div>
+<div id="set" hidden><p style="margin-top:16px">Nom de la partie</p><input id="title" maxlength="30" placeholder="Blind test années 80"><p>Ton prénom</p><input id="me" maxlength="12" placeholder="Ton prénom">
+<p style="margin:8px 0">Comment on joue ?</p><div class="r ch" id="md"><button class="on">En équipes</button><button>Chacun pour soi</button></div>
+<button id="create" class="blue">Créer la partie</button></div>
+<div id="join" hidden><div class="card"><p>Tu rejoins une partie</p><input id="pseudo" maxlength="12" placeholder="Ton nom de joueur"><button id="enter" class="blue">Rejoindre</button></div></div>
+<div id="inv" hidden><h2 class="gn" style="margin-top:12px"></h2><div id="share"><div class="card"><div id="qr"></div><p>Tes amis scannent ce code.</p></div>
+<a class="wa" id="wa" target="_blank" rel="noopener">Envoyer par WhatsApp</a><button id="copy">Copier le lien</button></div>
+<div class="card"><b id="count"></b><p id="list" style="margin-top:6px"></p></div>
+<button id="bot">Ajouter un joueur fictif (pour essayer)</button><button id="launch" class="blue" style="margin-top:10px">Lancer la partie</button><p id="wait">L'organisateur va lancer la partie…</p></div>
+<div id="play" hidden><h2 class="gn" style="margin-top:12px"></h2><div class="sc" id="sc"></div><div id="msg"></div>
+<button id="buz">BUZZ</button>
+<button id="go" class="blue">Lancer la manche</button>
+<button id="un" style="display:block;width:auto;margin:10px auto 0;padding:7px 14px;font-size:13px;font-weight:500">↩ Annuler la dernière réponse</button>
+<div id="val"><div id="big"></div><h2 id="name"></h2><p>a buzzé en premier !<br>Écoutez sa réponse.</p><div class="btns" id="vb"><button id="ok">✓ Point</button><button id="ko">✕ Pas de point</button></div><p id="vt" style="margin-top:14px"></p></div></div>
+<button id="quit" hidden style="background:none;box-shadow:none;color:#007aff;margin-top:10px">Retour à l'accueil</button>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const $=i=>document.getElementById(i),C=['#d7263d','#12805c','#2b59c3','#8e44ad','#c2571a','#0f7c8c'];
+const esc=x=>String(x).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const rid=()=>Math.random().toString(36).slice(2,8);
+const myId=get('gs-id')||rid();put('gs-id',myId);
+let S=null,host=false,code=location.hash.slice(1),myName=get('gs-name',''),ch,last=null,solo=0,timer;
+let sb=null;try{sb=supabase.createClient('https://pypvwsoujoyjclnguphb.supabase.co','sb_publishable_A2gwINuR6XH0xa4kwJJt8w_Lu6JNIXw')}catch(e){$('net').textContent='Pas de connexion : recharge la page.'}
+const send=(event,payload)=>ch&&ch.send({type:'broadcast',event,payload});
+function connect(){ch=sb.channel('gs-'+code);
+ ch.on('broadcast',{event:'state'},({payload})=>{if(!host){S=payload;render()}})
+ .on('broadcast',{event:'hello'},()=>{if(host)sync();else if(myName)send('join',{id:myId,name:myName})})
+ .on('broadcast',{event:'join'},({payload})=>host&&addPlayer(payload.id,payload.name))
+ .on('broadcast',{event:'buzz'},({payload})=>host&&buzz(payload.id,payload.round))
+ .on('broadcast',{event:'vote'},({payload})=>host&&vote(payload.id,payload.ok,payload.turn))
+ .subscribe(st=>{const ok=st==='SUBSCRIBED';$('net').textContent=ok?'Connecté':'Connexion…';if(ok){if(host)sync();else{send('hello',{});if(myName)send('join',{id:myId,name:myName})}}})}
+function sync(){put('gs-game',{code,S,last,at:Date.now()});send('state',S);render()}
+function addPlayer(id,name){const p=S.players.find(x=>x.id===id);if(p){sync();return}if(S.phase!=='lobby'||S.players.length>=6){sync();return}
+ let n=String(name||'Ami').slice(0,12),b=n,i=2;while(S.players.some(x=>x.name===n))n=b+' '+i++;S.players.push({id,name:n,bot:id.startsWith('bot')});sync()}
+const gi=id=>S.groups.findIndex(g=>g.includes(id)),who=id=>(S.players.find(p=>p.id===id)||{}).name||'?';
+function bots(){clearTimeout(timer);const b=S.players.filter(p=>p.bot&&!S.tried.includes(gi(p.id)));
+ if(b.length){const p=b[Math.random()*b.length|0],r=S.round;timer=setTimeout(()=>buzz(p.id,r),4000+Math.random()*3000)}}
+function arm(){S.phase='play';S.round++;S.msg='La musique joue… buzzez !';bots();sync()}
+function buzz(id,round){if(!S||S.phase!=='play'||round!==S.round||gi(id)<0||S.tried.includes(gi(id)))return;clearTimeout(timer);S.phase='val';S.buzzer=id;S.turn=rid();sync()}
+function vote(id,ok,turn){if(S.phase!=='val'||turn!==S.turn||(id!==myId&&gi(id)===gi(S.buzzer))||gi(id)<0)return;
+ last={scores:[...S.scores],tried:[...S.tried],buzzer:S.buzzer};const g=gi(S.buzzer);
+ if(ok){S.scores[g]++;end('Point pour '+S.groups[g].map(who).join(' + ')+' !')}else{S.tried.push(g);if(S.tried.length<S.groups.length)arm();else end('Personne ne marque.')}}
+function end(msg){const w=S.scores.findIndex(x=>x>=5);S.won=w>=0;S.phase='idle';S.msg=msg;
+ if(S.won){const n=S.groups[w].map(who).join(' + ');S.msg='🏆 Victoire de '+n+' !';const H=get('gs-hist',[]);H.unshift({t:S.title,d:new Date().toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'}),w:n,sc:S.scores.join(' - ')});put('gs-hist',H.slice(0,30))}sync()}
+function show(id){['home','set','join','inv','play'].forEach(i=>$(i).hidden=i!==id);$('quit').hidden=id==='home'}
+let seen='';
+function render(){if(!S)return;const inGame=S.players.some(p=>p.id===myId);
+ document.querySelectorAll('.gn').forEach(e=>e.textContent=S.title);
+ if(S.phase==='lobby'){if(!inGame){show('join');return}show('inv');$('share').hidden=$('bot').hidden=$('launch').hidden=!host;$('wait').hidden=host;
+  $('count').textContent=S.players.length+' joueur'+(S.players.length>1?'s':'')+' (6 maximum)';$('list').textContent=S.players.map(p=>p.name).join(' · ');
+  $('bot').disabled=S.players.length>=6;$('launch').disabled=S.players.length<2;return}
+ show('play');if(!inGame){$('msg').textContent='La partie a déjà commencé.';$('sc').innerHTML='';['buz','go','un','val'].forEach(i=>$(i).hidden=true);return}
+ $('sc').style.setProperty('--n',S.groups.length===2?2:S.groups.length===4?4:3);
+ $('sc').innerHTML=S.groups.map((g,i)=>{const n=g.map(who).join(' + ');return '<div><span class="av" style="background:'+C[i]+'">'+esc(n[0])+'</span>'+esc(n)+'<b>'+S.scores[i]+'</b></div>'}).join('');
+ const v=S.phase==='val';$('msg').textContent=S.phase==='idle'&&!S.round?'Prêts ?':S.msg;
+ $('buz').hidden=false;$('buz').disabled=S.phase!=='play'||S.tried.includes(gi(myId));
+ $('go').hidden=!(host&&S.phase==='idle');$('go').textContent=S.won?'Rejouer':S.round?'Manche suivante':'Lancer la manche';
+ $('un').hidden=!(host&&last&&S.phase!=='play');$('val').hidden=!v;
+ if(v){const n=who(S.buzzer),may=gi(myId)!==gi(S.buzzer);$('name').textContent=n;$('big').textContent=n[0];$('big').style.background=C[gi(S.buzzer)];
+  $('vb').hidden=!may;$('vt').textContent=may?'À toi de valider.':"Les autres valident ta réponse."}
+ if(v&&seen!==S.turn){seen=S.turn;navigator.vibrate&&navigator.vibrate(100)}}
+function home(){const H=get('gs-hist',[]);$('hist').innerHTML=H.length?H.map(x=>'<p style="margin-top:8px"><b>'+esc(x.t)+'</b> · '+esc(x.d)+'<br>🏆 '+esc(x.w)+' ('+esc(x.sc)+')</p>').join(''):'<p style="margin-top:8px">Aucune partie pour l\'instant.</p>';show('home')}
+function invite(){const url=location.origin+location.pathname+'#'+code;$('qr').innerHTML='';
+ if(window.QRCode)new QRCode($('qr'),{text:url,width:180,height:180});
+ $('wa').href='https://wa.me/?text='+encodeURIComponent('Rejoins ma partie « '+S.title+' » : '+url);
+ $('copy').onclick=()=>navigator.clipboard.writeText(url).then(()=>$('copy').textContent='Lien copié',()=>$('copy').textContent=url)}
+[...$('md').children].forEach((b,i)=>b.onclick=()=>{solo=i;[...$('md').children].forEach(x=>x.classList.toggle('on',x===b))});
+$('new').onclick=()=>{$('me').value=myName;show('set')};
+$('create').onclick=()=>{if(!sb)return;myName=$('me').value.trim()||'Hôte';put('gs-name',myName);host=true;code=rid();history.replaceState(null,'','#'+code);
+ S={title:$('title').value.trim()||'Blind test',solo,phase:'lobby',players:[{id:myId,name:myName}],groups:[],scores:[],tried:[],round:0,msg:''};invite();connect();sync()};
+$('enter').onclick=()=>{myName=$('pseudo').value.trim()||'Ami';put('gs-name',myName);send('join',{id:myId,name:myName});$('enter').textContent='Connexion à la partie…'};
+$('bot').onclick=()=>{const n=['Léa','Max','Zoé','Tom','Inès'].find(x=>!S.players.some(p=>p.name===x))||'Hugo';addPlayer('bot'+rid(),n)};
+$('launch').onclick=()=>{const p=S.players.map(x=>x.id);S.groups=S.solo?p.map(i=>[i]):[p.filter((_,i)=>i%2===0),p.filter((_,i)=>i%2)];S.scores=S.groups.map(()=>0);S.phase='idle';S.tried=[];last=null;sync()};
+$('go').onclick=()=>{if(S.won){S.scores=S.groups.map(()=>0);S.won=false}S.tried=[];last=null;arm()};
+$('buz').onclick=()=>{if(navigator.vibrate)navigator.vibrate(60);if(host)buzz(myId,S.round);else send('buzz',{id:myId,round:S.round})};
+const answer=ok=>host?vote(myId,ok,S.turn):send('vote',{id:myId,ok,turn:S.turn});
+$('ok').onclick=()=>answer(true);$('ko').onclick=()=>answer(false);
+$('un').onclick=()=>{clearTimeout(timer);if(S.won){const H=get('gs-hist',[]);H.shift();put('gs-hist',H)}S.scores=[...last.scores];S.tried=[...last.tried];S.buzzer=last.buzzer;last=null;S.won=false;S.phase='val';S.turn=rid();sync()};
+$('quit').onclick=()=>{if(host){put('gs-game',null)}location.href=location.pathname};
+addEventListener('hashchange',()=>location.reload());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ch){if(host)sync();else send('hello',{})}});
+// reprise après un rechargement de l'organisateur
+const saved=get('gs-game');
+if(code&&saved&&saved.code===code){host=true;S=saved.S;last=saved.last;if(S.phase==='play')S.phase='idle';invite();render();sb&&connect()}
+else if(code){$('pseudo').value=myName;show('join');sb&&connect()}
+else{$('net').textContent='';home()}
+</script></body></html>
