@@ -34,7 +34,7 @@ button{width:100%;border:0;border-radius:999px;padding:14px;font-size:16px;font-
  <button id="undo">↩ Annuler la dernière manche</button>
  <button class="link" id="end">Terminer la partie</button>
 </section>
-<div class="card sm" style="margin-top:12px"><b>Comment on compte</b><br>Chaque joueur affronte chacun des autres. 1 point par ligne gagnée. Les 3 lignes gagnées : 6 points au lieu de 3.<br>Main mal rangée (le bas doit être le plus fort, puis le milieu, puis le haut) : 6 points pour chaque adversaire.<br><b>Fantasy</b> : paire de Dames ou mieux en haut, main bien rangée. Pendant une Fantasy, un full ou mieux au milieu en donne une deuxième, pas une troisième.</div>
+<div class="card sm" style="margin-top:12px"><b>Comment on compte</b><br>Chaque joueur affronte chacun des autres. 1 point par ligne gagnée, 1 point en moins par ligne perdue. Les 3 lignes gagnées : 3 points.<br>Joueur qui saute, main mal rangée (le bas doit être le plus fort, puis le milieu, puis le haut) : 6 points pour chaque adversaire.<br><b>Fantasy</b> : paire de Dames ou mieux en haut, main bien rangée. Pendant une Fantasy, un full ou mieux au milieu en donne une deuxième, pas une troisième.</div>
 <script>
 const $=i=>document.getElementById(i),esc=x=>String(x).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
@@ -68,7 +68,7 @@ function calc(){const a=active(),h={},foul={};let full=true;
   if(foul[i]||foul[j]){s=foul[i]&&foul[j]?0:foul[j]?6:-6}else{let w=0,l=0;for(let k=0;k<3;k++){let d=Math.sign(str(h[i][k])-str(h[j][k]));
      if(!d){const key=i+'-'+j+'-'+k;d=tie[key]||0;ask+='<div class="card"><p class="sm">Même main en ligne « '+ROW[k]+' ». Qui gagne avec la carte suivante ?</p><select data-k="'+key+'"><option value="0">Égalité</option><option value="1"'+(d===1?' selected':'')+'>'+esc(G.p[i])+'</option><option value="-1"'+(d===-1?' selected':'')+'>'+esc(G.p[j])+'</option></select></div>'}
      if(d>0)w++;if(d<0)l++}
-   s=w===3?6:l===3?-6:w-l}
+   s=w-l}
   for(let k=0;k<3;k++)s+=(foul[i]?0:bonus(h[i][k],k))-(foul[j]?0:bonus(h[j][k],k));
   pts[i]+=s;pts[j]-=s;lines.push(esc(G.p[i])+' / '+esc(G.p[j])+' : '+(s>0?'+':'')+s)}
  $('ties').innerHTML=ask;$('ties').querySelectorAll('select').forEach(e=>e.onchange=()=>{tie[e.dataset.k]=+e.value;calc()});
