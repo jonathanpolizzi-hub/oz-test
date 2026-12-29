@@ -2,25 +2,31 @@
 <html lang="fr"><head><meta charset="utf-8"><title>Poker chinois · Le jeu (essai)</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;background:radial-gradient(circle at 50% 0,#1f7a52,#0b3b27 75%) fixed;color:#fff;min-height:100vh;padding:12px 10px 30px;max-width:430px;margin:auto;text-align:center}
-h1{font-size:24px;margin:4px 0 10px}
-.panel{background:#ffffff1c;border-radius:18px;padding:10px;margin-bottom:8px}
-select,button,input{width:100%;font:inherit;font-size:16px;border:0;border-radius:999px;padding:13px;margin-bottom:8px;background:#fff;color:#1d1d1f}
+body{--a:#1d3a5c;--b:#0a1526;--ink:#fff;--panel:#ffffff12;--line:#ffffff26;font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;background:var(--b);color:var(--ink);min-height:100vh;padding:10px 8px 30px;max-width:430px;margin:auto;text-align:center}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.09'/%3E%3C/svg%3E"),radial-gradient(ellipse at 50% 35%,var(--a),var(--b) 80%)}
+html{background:#000}
+body.vert{--a:#1f6b4a;--b:#0a3323}body.ardoise{--a:#3a3a40;--b:#101013}body.bordeaux{--a:#6b2233;--b:#2a0a12}
+body.ivoire{--a:#fbf7ee;--b:#e6ddc9;--ink:#1d1d1f;--panel:#ffffff80;--line:#00000024}
+h1{font-size:22px;margin:2px 0 8px;font-family:Georgia,serif}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:8px;margin-bottom:8px}
+select,button,input{width:100%;font:inherit;font-size:16px;border:0;border-radius:999px;padding:13px;margin-bottom:8px;background:#fff;color:#1d1d1f;box-shadow:0 1px 4px #0003}
 button{font-weight:700}button:disabled{opacity:.4}.blue{background:#007aff;color:#fff}
-.who{display:flex;justify-content:space-between;font-size:14px;font-weight:700;margin-bottom:4px}
-.row{display:flex;justify-content:center;gap:4px;margin-bottom:4px;border-radius:10px;padding:2px}
-.c{width:44px;height:60px;border-radius:7px;background:#fff;color:#1d1d1f;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;font-size:17px;line-height:1.1;flex:none}
-.c.red{color:#d70015}.c.empty{background:#00000030}.c.back{background:#2b59c3}.c.new{box-shadow:0 0 0 3px #ffd60a}.c.sel{transform:translateY(-8px);box-shadow:0 0 0 3px #007aff}
-#opp{display:flex;gap:6px;justify-content:center}.mini{flex:1;min-width:0;padding:8px 2px}.mini .who{padding:0 6px;font-size:13px}.mini .row{gap:2px;margin-bottom:2px}.mini .c{width:29px;height:38px;font-size:11px;border-radius:5px}
-html{background:#0b3b27}
+.who{display:flex;justify-content:space-between;font-size:14px;font-weight:700;margin-bottom:4px;padding:0 6px}
+.row{display:flex;justify-content:center;gap:5px;margin-bottom:4px;border-radius:10px;padding:2px}
+.c{width:62px;height:87px;border-radius:5px;flex:none;box-shadow:0 2px 5px #0007}
+.c img{width:100%;height:100%;display:block;pointer-events:none}
+.c.empty{background:#0000001f;border:1px solid var(--line);box-shadow:none}
+.c.back{background:url(c/back.svg) center/cover}.c.new{box-shadow:0 0 0 3px #ffd60a}.c.sel{transform:translateY(-8px);box-shadow:0 0 0 3px #007aff,0 8px 14px #0008}
+#opp{display:flex;gap:6px;justify-content:center}.mini{flex:1;min-width:0;padding:6px 2px}.mini .who{font-size:13px}.mini .row{gap:2px;margin-bottom:0;padding:1px}.mini .c{width:31px;height:43px;border-radius:3px;box-shadow:0 1px 2px #0006}
 .drag{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.ghost{position:fixed;z-index:9;pointer-events:none;transform:scale(1.25);box-shadow:0 8px 20px #0008}
-.row.over{background:#ffd60a88!important}
-.row.can{background:#ffd60a33}
-#hand{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;min-height:68px;margin:14px 0 8px}
-.foul{color:#ffd60a}[hidden]{display:none!important}
+.ghost{position:fixed;z-index:9;pointer-events:none;transform:scale(1.2)!important;box-shadow:0 12px 24px #000a}
+.row.over{background:#ffd60a88!important}.row.can{background:#ffd60a33}
+#hand{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;min-height:92px;margin:12px 0 8px}
+.foul{color:#ffb300}[hidden]{display:none!important}
+#theme{position:fixed;top:6px;right:8px;width:40px;height:40px;padding:0;background:var(--panel);box-shadow:none}
 </style></head><body>
 <h1>Poker chinois ♠</h1>
+<button id="theme" aria-label="Changer le plateau">🎨</button>
 <div id="setup" class="panel">
 <p style="margin-bottom:8px">Mode test : contre des bots</p>
 <input id="n0" placeholder="Ton prénom" maxlength="12">
@@ -74,7 +80,11 @@ function botFantasy(cards){let best,top=-1e9;for(let i=0;i<8000;i++){const d=shu
  return best||[cards.slice(0,3),cards.slice(3,8),cards.slice(8,13)]}
 // partie
 let G;
-const face=(c,cls='')=>'<div class="c '+(suit(c)===1||suit(c)===2?'red ':'')+cls+'" data-c="'+c+'"><span>'+R[rank(c)]+'</span><span>'+S[suit(c)]+'</span></div>';
+const face=(c,cls='')=>'<div class="c '+cls+'" data-c="'+c+'"><img src="c/'+c+'.svg" alt="'+R[rank(c)]+S[suit(c)]+'" draggable="false"></div>';
+for(let i=0;i<52;i++)new Image().src='c/'+i+'.svg';new Image().src='c/back.svg';
+const THEMES=['','vert','ardoise','bordeaux','ivoire'];let theme=0;try{theme=+localStorage.getItem('pcj-theme')||0}catch(e){}
+const paint=()=>document.body.className=THEMES[theme]||'';paint();
+document.getElementById('theme').onclick=()=>{theme=(theme+1)%THEMES.length;paint();try{localStorage.setItem('pcj-theme',theme)}catch(e){}};
 function boardHTML(p,hide){return [0,1,2].map(k=>{const cs=p.board[k],add=p.i===0?G.put.filter(x=>x.k===k).map(x=>x.c):[];
   let h=cs.map(c=>hide?'<div class="c back"></div>':face(c)).join('')+add.map(c=>face(c,'new drag')).join('');
   h+='<div class="c empty"></div>'.repeat(CAP[k]-cs.length-add.length);
