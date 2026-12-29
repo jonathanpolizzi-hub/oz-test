@@ -22,7 +22,7 @@ button{font-weight:700}button:disabled{opacity:.4}.blue{background:#007aff;color
 .ghost{position:fixed;z-index:9;pointer-events:none;transform:scale(1.2)!important;box-shadow:0 12px 24px #000a}
 .row.over{background:#ffd60a88!important}.row.can{background:#ffd60a33}
 #hand{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;min-height:92px;margin:12px 0 8px}
-.foul{color:#ffb300}
+.foul{color:#ffb300}.turn{border:2px solid #ffd60a}
 #flist{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0}
 #flist button{width:auto;margin:0;padding:9px 14px}#flist button.on{background:#ffd60a}#flist button.x{padding:9px 11px;margin-left:-4px;background:#ffffffb0}
 .pair{display:flex;gap:4px}
@@ -113,53 +113,61 @@ const show=(ids,on)=>ids.forEach(i=>$(i).hidden=!on),HOME=['setup','friends','hb
 // ---------- moteur (tourne sur le téléphone de l'hôte) ----------
 let G=null,V=null,put=[],sel=null,vkey='',online=false,isGuest=false;
 const count=p=>p.board.flat().length;
-const needOf=p=>p.sub?0:p.f?13:count(p)===0?5:2;
+const needOf=(p,i)=>G.done||p.sub?0:p.f?13:i!==G.cur?0:count(p)===0?5:2;
 const deal=n=>G.deck.splice(0,n);
 const sortHand=h=>h.sort((a,b)=>rank(b)-rank(a)||a-b);
-function botAct(p){ // le bot prépare son coup, révélé avec celui des autres
+function botAct(p){
  if(p.f){p.pending=botFantasy(p.hand);p.sub=true;return}
- const n=count(p)===0?5:2,seen=new Set([...p.hand,...p.dis,...G.P.filter(q=>q===p||!q.f).flatMap(q=>q.board.flat())]);
- p.pending=botPlace(p.board,p.hand,n===5?5:2,[...Array(52).keys()].filter(c=>!seen.has(c)));p.sub=true}
-function dealTo(p,n){p.hand=sortHand(deal(n));p.sub=false;p.pending=null;if(p.bot)botAct(p)}
-function newRound(){G.deck=shuffle([...Array(52).keys()]);G.done=false;G.street=0;G.res=null;G.rounds++;
+ const n=count(p)===0?5:2,seen=new Set([...p.hand,...p.dis,...G.P.filter(q=>!q.f).flatMap(q=>q.board.flat())]);
+ return botPlace(p.board,p.hand,n,[...Array(52).keys()].filter(c=>!seen.has(c)))}
+function newRound(){G.v=2;G.deck=shuffle([...Array(52).keys()]);G.done=false;G.res=null;G.rounds++;G.cur=null;
+ // on tourne dans l'ordre de la table ; le premier à parler change à chaque donne
+ G.pos=(G.rounds-1)%G.P.length-1;
  G.P.forEach(p=>{p.board=[[],[],[]];p.dis=[];p.hand=[];p.sub=false;p.pending=null});
- G.P.forEach(p=>dealTo(p,p.f?p.f.n:5));advance()}
-function submit(i,cards){const p=G.P[i];if(!p||G.done||p.sub||!Array.isArray(cards)||cards.length!==needOf(p))return false;
+ G.P.forEach(p=>{if(p.f){p.hand=sortHand(deal(p.f.n));if(p.bot)botAct(p)}});
+ nextTurn()}
+function nextTurn(){const n=G.P.length;G.cur=null;
+ for(let k=1;k<=n;k++){const i=(G.pos+k)%n,p=G.P[i];if(!p.f&&count(p)<13){G.pos=i;G.cur=i;p.hand=sortHand(deal(count(p)===0?5:3));break}}
+ if(G.cur===null&&G.P.every(p=>!p.f||p.sub)){G.P.forEach(p=>{if(p.f&&p.pending){p.board=p.pending;p.pending=null}});return finish()}
+ publish();botLater()}
+let botTimer=null;
+function botLater(){clearTimeout(botTimer);if(G.cur===null||!G.P[G.cur].bot)return;const g=G,i=G.cur;
+ botTimer=setTimeout(()=>{if(G!==g||G.done||G.cur!==i)return;const p=G.P[i];place(p,botAct(p));nextTurn()},700)}
+function place(p,board){p.board=board;p.dis.push(...p.hand.filter(c=>!board.flat().includes(c)));p.hand=[]}
+function submit(i,cards){const p=G.P[i];if(!p||G.done||p.sub||!(p.f||i===G.cur)||!Array.isArray(cards)||cards.length!==needOf(p,i))return false;
  const b=p.board.map(r=>r.slice()),used=new Set();
  for(const x of cards){if(!p.hand.includes(x.c)||used.has(x.c)||!b[x.k]||b[x.k].length>=CAP[x.k])return false;used.add(x.c);b[x.k].push(x.c)}
- p.pending=b;p.sub=true;advance();return true}
-function advance(){if(G.done||!G.P.every(p=>p.sub||(!p.f&&count(p)===13)))return publish();
- G.P.forEach(p=>{if(p.pending&&!p.f){p.board=p.pending;p.dis.push(...p.hand.filter(c=>!p.board.flat().includes(c)));p.pending=null;p.hand=[]}});
- if(G.P.some(p=>!p.f&&count(p)<13)){G.street++;G.P.forEach(p=>{if(!p.f)dealTo(p,3)});return advance()}
- G.P.forEach(p=>{if(p.f&&p.pending){p.board=p.pending;p.pending=null}});finish()}
-function finish(){G.done=true;const J=G.P.map(p=>judge(p.board)),pts=G.P.map(()=>0),lines=[];
+ if(p.f){p.pending=b;p.sub=true;p.dis.push(...p.hand.filter(c=>!used.has(c)));p.hand=[];
+   if(G.cur===null&&G.P.every(q=>!q.f||q.sub)){nextTurn()}else publish();return true}
+ place(p,b);nextTurn();return true}
+function finish(){G.done=true;G.cur=null;const J=G.P.map(p=>judge(p.board)),pts=G.P.map(()=>0),lines=[];
  for(let a=0;a<J.length;a++)for(let b=a+1;b<J.length;b++){const s=duel(J[a],J[b]);pts[a]+=s;pts[b]-=s;lines.push(G.P[a].name+' / '+G.P[b].name+' : '+sign(s))}
  G.P.forEach((p,i)=>{p.score+=pts[i];p.f=fantasy(J[i],p.f,G.mode);p.hand=[]});
  G.res={lines,rows:G.P.map((p,i)=>({n:p.name,pts:pts[i],foul:J[i].foul,roy:J[i].roy,fan:p.f?p.f.n:0}))};
  saveGame({id:G.id,r:G.rounds,p:G.P.map(p=>({n:p.name,s:p.score}))});publish()}
-function viewOf(i){const me=G.P[i];return{t:'game',me:i,id:G.id,round:G.rounds,street:G.street,done:G.done,res:G.res,need:G.done?0:needOf(me),hand:me.sub?[]:me.hand,
- wait:G.P.filter(p=>!p.sub&&!(count(p)===13&&!p.f)).map(p=>p.name),
+function viewOf(i){const me=G.P[i];return{t:'game',me:i,id:G.id,round:G.rounds,done:G.done,res:G.res,cur:G.cur,need:needOf(me,i),hand:me.sub?[]:me.hand,
+ wait:G.P.filter(p=>p.f&&!p.sub).map(p=>p.name),
  P:G.P.map((p,j)=>{let b=j===i&&p.pending?p.pending:p.board;
   if(j!==i&&!G.done&&(p.f||me.f))b=(p.f?[[],[],[]]:b).map((r,k)=>p.f?Array(CAP[k]).fill(-1):r.map(()=>-1));
-  return{name:p.name,score:p.score,fan:p.f?p.f.n:0,fold:count(p)-0,board:b}})}}
+  return{name:p.name,score:p.score,fan:p.f?p.f.n:0,board:b}})}}
 
 // ---------- affichage ----------
 function rowsHTML(p,mine){return [0,1,2].map(k=>{const cs=p.board[k],add=mine?put.filter(x=>x.k===k).map(x=>x.c):[];
  const h=cs.map(c=>c<0?'<div class="c back"></div>':face(c)).join('')+add.map(c=>face(c,'new drag')).join('')+'<div class="c empty"></div>'.repeat(Math.max(0,CAP[k]-cs.length-add.length));
  return '<div class="row'+(mine&&sel!=null&&cs.length+add.length<CAP[k]?' can':'')+'" data-k="'+k+'">'+h+'</div>'}).join('')}
-const title=p=>'<div class="who"><span>'+clean(p.name)+(p.fan?' ✨'+p.fan:'')+'</span><span>'+sign(p.score).replace(/^0$/,'0')+' pts</span></div>';
+const title=(p,on)=>'<div class="who"><span>'+(on?'▶ ':'')+clean(p.name)+(p.fan?' ✨'+p.fan:'')+'</span><span>'+sign(p.score).replace(/^0$/,'0')+' pts</span></div>';
 const left=()=>V.hand.filter(c=>!put.some(x=>x.c===c));
-function setView(v){V=v;const key=v.id+':'+v.round+':'+v.street+':'+v.hand.join();if(key!==vkey){vkey=key;put=[];sel=null}
+function setView(v){V=v;const key=v.id+':'+v.round+':'+v.hand.join();if(key!==vkey){vkey=key;put=[];sel=null}
  show([...HOME,'histo','lobby','join'],false);$('table').hidden=false;render()}
 function render(){const me=V.P[V.me];
- $('opp').innerHTML=V.P.map((p,i)=>i===V.me?'':'<div class="panel mini">'+title(p)+rowsHTML(p,false)+'</div>').join('');
- $('me').innerHTML=title(me)+rowsHTML(me,true);
+ $('opp').innerHTML=V.P.map((p,i)=>i===V.me?'':'<div class="panel mini'+(V.cur===i?' turn':'')+'">'+title(p,V.cur===i)+rowsHTML(p,false)+'</div>').join('');
+ $('me').classList.toggle('turn',V.cur===V.me);$('me').innerHTML=title(me,V.cur===V.me)+rowsHTML(me,true);
  $('hand').innerHTML=V.done?'':left().map(c=>face(c,sel===c?'drag sel':'drag')).join('');
  const n=V.need,k=put.length;$('ok').hidden=V.done||!n;$('ok').disabled=k!==n;
- $('msg').textContent=V.done?'Fin de la donne':!n?'En attente de '+V.wait.map(clean).join(' et ')+'…':k<n?(me.fan?'Fantasy : pose 13 cartes ('+k+'/13)':n===5?'Glisse tes 5 cartes ('+k+'/5)':'Glisse 2 cartes, la 3e est jetée ('+k+'/2)'):'Tu peux valider';
+ $('msg').textContent=V.done?'Fin de la donne':!n?(V.cur!=null&&V.cur!==V.me?'Au tour de '+clean(V.P[V.cur].name)+'…':'En attente de '+V.wait.map(clean).join(' et ')+'…'):k<n?(me.fan?'Fantasy : pose 13 cartes ('+k+'/13)':n===5?'À toi ! Glisse tes 5 cartes ('+k+'/5)':'À toi ! 2 cartes, la 3e est jetée ('+k+'/2)'):'Tu peux valider';
  $('res').hidden=!V.done;$('next').hidden=!V.done||isGuest;
  if(V.done)$('res').innerHTML=V.res.rows.map(r=>'<p><b>'+clean(r.n)+' : '+sign(r.pts)+'</b>'+(r.foul?' <span class="foul">a sauté</span>':r.roy?' (combinaisons : '+r.roy+')':'')+(r.fan?' <span class="foul">✨ Fantasy '+r.fan+' cartes</span>':'')+'</p>').join('')+'<p style="margin-top:6px;font-size:14px">'+V.res.lines.map(clean).join('<br>')+'</p>'+(isGuest?'<p style="font-size:14px">L’hôte lance la donne suivante.</p>':'')}
-$('ok').onclick=()=>{const cards=put.slice();if(isGuest){sendHost('put',{id:myId,key:V.round+':'+V.street,put:cards});$('ok').disabled=true;$('msg').textContent='Envoi…';
+$('ok').onclick=()=>{const cards=put.slice();if(isGuest){sendHost('put',{id:myId,key:V.round,put:cards});$('ok').disabled=true;$('msg').textContent='Envoi…';
    setTimeout(()=>{if($('msg').textContent==='Envoi…'){sendHost('hello',{id:myId});render()}},4000)}else submit(0,cards)};
 $('hand').onclick=e=>{const c=e.target.closest('.c');if(!c)return;const v=+c.dataset.c;sel=sel===v?null:v;render()};
 const room=(k,c)=>V.P[V.me].board[k].length+put.filter(x=>x.k===k&&x.c!==c).length<CAP[k];
@@ -206,7 +214,7 @@ function openTable(){online=true;isGuest=false;
    if(L&&!G&&!L.players.some(p=>p.id===id)){if(L.players.length>=3){chanFor(id);return}L.players.push({id,name:unique(clean(name)||'Invité')});drawLobby()}
    chanFor(id);publishTo(id)},
   hello:({id})=>{id=clean(id);if(id){chanFor(id);publishTo(id)}},
-  put:({id,key,put:cards})=>{if(!G||key!==G.rounds+':'+G.street)return publishTo(id);const i=G.P.findIndex(p=>p.id===id&&!p.bot);if(i>0&&!submit(i,cards))publishTo(id)}},
+  put:({id,key,put:cards})=>{if(!G||key!==G.rounds)return publishTo(id);const i=G.P.findIndex(p=>p.id===id&&!p.bot);if(i>0&&!submit(i,cards))publishTo(id)}},
   ()=>{if(G)publish()})}
 function showLobby(){show([...HOME,'histo','table'],false);$('lobby').hidden=false;
  const link=location.origin+location.pathname+'?t='+code;$('qr').innerHTML='';if(window.QRCode)new QRCode($('qr'),{text:link,width:170,height:170});
@@ -263,6 +271,6 @@ if(table&&!(live&&live.code===table)){ // j'arrive par le lien d'un ami
  const me=load('pcj-me-'+code,null);myId=me?.id||newId();joinedName=me?.name||'';
  try{$('jname').value=localStorage.getItem('pcj-n0')?.replace(/"/g,'')||''}catch(e){}
  if(me){$('jform').hidden=true;$('jmsg').textContent='Reconnexion…';connectGuest()}}
-else if(live){ // l'hôte a rechargé sa page : on reprend la table
- code=live.code;G=live.G;L=live.L;openTable();if(G){G.P.forEach(p=>{if(p.id&&!p.bot&&p.id!=='host')chanFor(p.id)});setView(viewOf(0))}else{L.players.forEach(p=>{if(!p.bot&&p.id!=='host')chanFor(p.id)});showLobby()}}
+else if(live&&(!live.G||live.G.v===2)){ // l'hôte a rechargé sa page : on reprend la table
+ code=live.code;G=live.G;L=live.L;openTable();if(G){G.P.forEach(p=>{if(p.id&&!p.bot&&p.id!=='host')chanFor(p.id)});setView(viewOf(0));botLater()}else{L.players.forEach(p=>{if(!p.bot&&p.id!=='host')chanFor(p.id)});showLobby()}}
 </script></body></html>
