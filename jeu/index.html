@@ -22,7 +22,11 @@ button{font-weight:700}button:disabled{opacity:.4}.blue{background:#007aff;color
 .ghost{position:fixed;z-index:9;pointer-events:none;transform:scale(1.2)!important;box-shadow:0 12px 24px #000a}
 .row.over{background:#ffd60a88!important}.row.can{background:#ffd60a33}
 #hand{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;min-height:92px;margin:12px 0 8px}
-.foul{color:#ffb300}[hidden]{display:none!important}
+.foul{color:#ffb300}
+#flist{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0}
+#flist button{width:auto;margin:0;padding:9px 14px}#flist button.on{background:#ffd60a}#flist button.x{padding:9px 11px;margin-left:-4px;background:#ffffffb0}
+.pair{display:flex;gap:4px}
+#histo p{font-size:14px;text-align:left;margin:4px 6px}[hidden]{display:none!important}
 #theme{position:fixed;top:6px;right:8px;width:40px;height:40px;padding:0;background:var(--panel);box-shadow:none}
 </style></head><body>
 <h1>Poker chinois ♠</h1>
@@ -37,6 +41,12 @@ button{font-weight:700}button:disabled{opacity:.4}.blue{background:#007aff;color
 <p id="help" hidden style="font-size:14px;text-align:left;margin:0 6px 10px"><b>Entrée en Fantasy :</b> paire de Dames ou mieux en haut, sans sauter.<br><b>Standard :</b> toujours 14 cartes.<br><b>Plus :</b> Dames 14, Rois 15, As 16, brelan 17.<br><b>Rester :</b> une seule fois, avec au moins un full au milieu.</p>
 <button class="blue" id="start">Distribuer</button>
 </div>
+<div id="friends" class="panel"><b>Mes amis</b>
+<div id="flist"></div>
+<div style="display:flex;gap:6px"><input id="fname" placeholder="Prénom" maxlength="12"><button id="fadd" style="width:110px;flex:none">Ajouter</button></div>
+</div>
+<button id="hbtn">📖 Historique des parties</button>
+<div id="histo" class="panel" hidden></div>
 <div id="table" hidden>
 <div id="opp"></div>
 <div class="panel" id="me"></div>
@@ -45,6 +55,7 @@ button{font-weight:700}button:disabled{opacity:.4}.blue{background:#007aff;color
 <button class="blue" id="ok">Valider</button>
 <div id="res" class="panel" hidden></div>
 <button class="blue" id="next" hidden>Donne suivante</button>
+<button id="quit" style="margin-top:6px">Terminer la partie</button>
 </div>
 <script>
 const $=i=>document.getElementById(i),R=['2','3','4','5','6','7','8','9','10','V','D','R','A'],S=['♠','♥','♦','♣'],CAP=[3,5,5],NAMES=[];
@@ -118,11 +129,32 @@ function finish(){G.done=true;const J=G.P.map(p=>judge(p.board)),pts=G.P.map(()=
  for(let a=0;a<J.length;a++)for(let b=a+1;b<J.length;b++){const s=duel(J[a],J[b]);pts[a]+=s;pts[b]-=s;lines.push(NAMES[a]+' / '+NAMES[b]+' : '+(s>0?'+':'')+s)}
  G.P.forEach((p,i)=>{p.score+=pts[i];p.f=fantasy(J[i],p.f,G.mode)});
  $('res').innerHTML=G.P.map((p,i)=>'<p><b>'+NAMES[i]+' : '+(pts[i]>0?'+':'')+pts[i]+'</b>'+(J[i].foul?' <span class="foul">a sauté</span>':J[i].roy?' (combinaisons : '+J[i].roy+')':'')+(p.f?' <span class="foul">✨ Fantasy '+p.f.n+' cartes</span>':'')+'</p>').join('')+'<p style="margin-top:6px;font-size:14px">'+lines.join('<br>')+'</p>';
- render()}
+ save();render()}
 const clean=t=>t.replace(/[<>&"]/g,'').trim();
 ['n0','n1','n2'].forEach(i=>{try{$(i).value=localStorage.getItem('pcj-'+i)||''}catch(e){}});
 $('q').onclick=()=>$('help').hidden=!$('help').hidden;
-$('start').onclick=()=>{['Toi','Léa','Max'].forEach((d,i)=>{const v=clean($('n'+i).value);NAMES[i]=v||d;try{localStorage.setItem('pcj-n'+i,v)}catch(e){}});G={mode:+$('fm').value,P:Array.from({length:+$('nb').value+1},(_,i)=>({i,score:0,f:null}))};$('setup').hidden=true;$('table').hidden=false;newRound()};
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}},store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let friends=load('pcj-friends',[]),armed=null;
+function save(){const h=load('pcj-games',[]).filter(x=>x.id!==G.id);G.rounds++;h.unshift({id:G.id,r:G.rounds,p:G.P.map((p,i)=>({n:NAMES[i],s:p.score}))});store('pcj-games',h.slice(0,100))}
+const seats=()=>$('nb').value==='2'?['n1','n2']:['n1'];
+function drawFriends(){const at=seats().map(i=>clean($(i).value));
+ $('flist').innerHTML=friends.length?friends.map(f=>'<span class="pair"><button class="'+(at.includes(f)?'on':'')+'" data-f="'+f+'">'+f+'</button><button class="x" data-x="'+f+'" aria-label="Retirer">'+(armed===f?'Retirer ?':'×')+'</button></span>').join(''):'<span style="font-size:14px">Ajoute un prénom, puis touche-le pour l’asseoir à la table.</span>'}
+$('fadd').onclick=()=>{const v=clean($('fname').value);if(v&&!friends.includes(v)){friends.push(v);store('pcj-friends',friends)}$('fname').value='';drawFriends()};
+$('flist').onclick=e=>{const b=e.target.closest('button');if(!b)return;const {f,x}=b.dataset;
+ if(x){if(armed===x){friends=friends.filter(y=>y!==x);store('pcj-friends',friends);armed=null}else armed=x}
+ else{armed=null;const ids=seats(),on=ids.find(i=>$(i).value===f);if(on)$(on).value='';else $(ids.find(i=>!$(i).value)||ids[ids.length-1]).value=f}
+ drawFriends()};
+['n1','n2','nb'].forEach(i=>$(i).addEventListener('input',drawFriends));
+const EXAMPLE=[{id:2,r:6,p:[{n:'Toi',s:14},{n:'Léa',s:-5},{n:'Max',s:-9}]},{id:1,r:4,p:[{n:'Toi',s:-7},{n:'Léa',s:12},{n:'Max',s:-5}]}];
+const sign=n=>(n>0?'+':'')+n;
+function drawHisto(){const real=load('pcj-games',[]),h=real.length?real:EXAMPLE,t={};
+ h.forEach(g=>{const best=Math.max(...g.p.map(p=>p.s));g.p.forEach(p=>{const x=t[p.n]||(t[p.n]={g:0,w:0,s:0});x.g++;x.s+=p.s;if(p.s===best&&best>0)x.w++})});
+ $('histo').innerHTML=(real.length?'':'<p class="foul"><b>Exemple</b> (aucune partie jouée)</p>')+'<p><b>Classement</b></p>'+Object.entries(t).sort((a,b)=>b[1].s-a[1].s).map(([n,x],i)=>'<p>'+(i+1)+'. '+n+' : <b>'+sign(x.s)+' pts</b> · '+x.w+' gagnée(s) sur '+x.g+'</p>').join('')+'<p style="margin-top:10px"><b>Parties</b></p>'+h.map(g=>'<p>'+(real.length?new Date(g.id).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' · ':'')+g.r+' donne(s) : '+g.p.map(p=>p.n+' '+sign(p.s)).join(', ')+'</p>').join('')}
+$('hbtn').onclick=()=>{$('histo').hidden=!$('histo').hidden;drawHisto()};
+let quitting;
+$('quit').onclick=()=>{if(!G.done&&!quitting){quitting=true;$('quit').textContent='Touche encore pour quitter';setTimeout(()=>{quitting=false;$('quit').textContent='Terminer la partie'},3000);return}
+ quitting=false;$('quit').textContent='Terminer la partie';$('table').hidden=true;['setup','friends','hbtn'].forEach(i=>$(i).hidden=false);drawFriends();scrollTo(0,0)};
+$('start').onclick=()=>{['Toi','Léa','Max'].forEach((d,i)=>{const v=clean($('n'+i).value);NAMES[i]=v||d;try{localStorage.setItem('pcj-n'+i,v)}catch(e){}});['friends','hbtn','histo'].forEach(i=>$(i).hidden=true);G={id:Date.now(),rounds:0,mode:+$('fm').value,P:Array.from({length:+$('nb').value+1},(_,i)=>({i,score:0,f:null}))};$('setup').hidden=true;$('table').hidden=false;newRound()};
 $('next').onclick=()=>{newRound();scrollTo(0,0)};$('ok').onclick=validate;
 $('hand').onclick=e=>{const c=e.target.closest('.c');if(!c)return;const v=+c.dataset.c;G.sel=G.sel===v?null:v;render()};
 $('me').onclick=e=>{if(G.done)return;const card=e.target.closest('.c.new');
@@ -144,4 +176,5 @@ document.addEventListener('pointerup',e=>{if(!D||e.pointerId!==D.id)return;if(!D
  G.sel=null;render()});
 document.addEventListener('pointercancel',()=>{if(D)end()});
 document.addEventListener('click',e=>{if(noClick){noClick=false;e.stopPropagation();e.preventDefault()}},true);
+drawFriends();
 </script></body></html>
