@@ -83,7 +83,7 @@ const title=p=>'<div class="who"><span>'+NAMES[p.i]+(p.f?' ✨ '+p.f.n+' cartes'
 const left=()=>G.hand.filter(c=>!G.put.some(x=>x.c===c));
 const need=()=>{const me=G.P[0];return me.f?13:me.board.flat().length===0?5:2};
 function render(){const me=G.P[0];
- $('opp').innerHTML=G.P.slice(1).map(p=>'<div class="panel mini">'+title(p)+boardHTML(p,p.f&&!G.done)+'</div>').join('');
+ $('opp').innerHTML=G.P.slice(1).map(p=>'<div class="panel mini">'+title(p)+boardHTML(p,(p.f||G.P[0].f)&&!G.done)+'</div>').join('');
  $('me').innerHTML=title(me)+boardHTML(me,false);
  $('hand').innerHTML=G.done?'':left().map(c=>face(c,G.sel===c?'drag sel':'drag')).join('');
  const n=need(),k=G.put.length;$('ok').hidden=G.done;$('ok').disabled=k!==n;
