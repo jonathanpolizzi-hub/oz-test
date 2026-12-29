@@ -19,7 +19,8 @@ button{width:100%;border:0;border-radius:999px;padding:14px;font-size:16px;font-
 <section id="setup">
  <div class="card"><h2>Nouvelle partie</h2><select id="nb"><option value="2">2 joueurs</option><option value="3" selected>3 joueurs</option><option value="4">4 joueurs</option></select><div id="names"></div>
  <select id="alt" hidden><option value="1">4 joueurs : un se repose à tour de rôle</option><option value="0">4 joueurs : tous jouent ensemble</option></select>
- <label class="chk"><input type="checkbox" id="roy">Compter les bonus de belles mains</label>
+ <select id="fm"><option value="2">Fantasy : Dames 14, Rois 15, As 16</option><option value="1">Fantasy : toujours 14 cartes</option><option value="0">Sans Fantasy</option></select>
+ <label class="chk"><input type="checkbox" id="roy">Compter des points bonus (suite, couleur, full…)</label>
  <button class="blue" id="start">Commencer</button><button id="demo">Essayer avec des joueurs fictifs</button></div>
  <div class="card"><h2>Parties terminées</h2><div id="hist" class="sm"></div></div>
 </section>
@@ -27,14 +28,14 @@ button{width:100%;border:0;border-radius:999px;padding:14px;font-size:16px;font-
  <div class="tot" id="tot"></div>
  <p id="round" style="text-align:center;font-weight:600;margin-bottom:8px"></p>
  <select id="rest" hidden></select>
- <div id="hands"></div><div id="ties"></div>
+ <div id="fan"></div><div id="hands"></div><div id="ties"></div>
  <div class="card" id="preview"></div>
  <button class="blue" id="ok">Valider la manche</button>
  <button id="ex">Remplir avec un exemple</button>
  <button id="undo">↩ Annuler la dernière manche</button>
  <button class="link" id="end">Terminer la partie</button>
 </section>
-<div class="card sm" style="margin-top:12px"><b>Comment on compte</b><br>Chaque joueur affronte chacun des autres. 1 point par ligne gagnée. Les 3 lignes gagnées : 6 points au lieu de 3.<br>Main mal rangée (le bas doit être le plus fort, puis le milieu, puis le haut) : 6 points pour chaque adversaire.<br><span id="rb">Bonus, si cochés. Bas : suite 2, couleur 4, full 6, carré 10, quinte flush 15, royale 25. Milieu : brelan 2, puis le double du bas. Haut : paire de 6 = 1 jusqu'à paire d'As = 9 ; brelan de 2 = 10 jusqu'à brelan d'As = 22.</span></div>
+<div class="card sm" style="margin-top:12px"><b>Comment on compte</b><br>Chaque joueur affronte chacun des autres. 1 point par ligne gagnée. Les 3 lignes gagnées : 6 points au lieu de 3.<br>Main mal rangée (le bas doit être le plus fort, puis le milieu, puis le haut) : 6 points pour chaque adversaire.<br><b>Fantasy</b> : paire de Dames ou mieux en haut, main bien rangée. Pendant une Fantasy, un full ou mieux au milieu en donne une deuxième, pas une troisième.<br><span id="rb">Bonus, si cochés. Bas : suite 2, couleur 4, full 6, carré 10, quinte flush 15, royale 25. Milieu : brelan 2, puis le double du bas. Haut : paire de 6 = 1 jusqu'à paire d'As = 9 ; brelan de 2 = 10 jusqu'à brelan d'As = 22.</span></div>
 <script>
 const $=i=>document.getElementById(i),esc=x=>String(x).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
@@ -43,7 +44,7 @@ let G=get('pc-game',null),H={},tie={};
 const opts=(a,ids,sel)=>ids.map(i=>'<option value="'+i+'"'+(i===sel?' selected':'')+'>'+a[i]+'</option>').join('');
 function names(){const n=+$('nb').value,old=[...$('names').children].map(x=>x.value);$('names').innerHTML=Array.from({length:n},(_,i)=>'<input maxlength="14" placeholder="Prénom du joueur '+(i+1)+'" value="'+esc(old[i]||'')+'">').join('');$('alt').hidden=n!==4}
 $('nb').onchange=names;
-function begin(p){G={p,alt:p.length===4&&$('alt').value==='1',roy:$('roy').checked,rounds:[],demo:false};save();draw()}
+function begin(p){G={p,alt:p.length===4&&$('alt').value==='1',roy:$('roy').checked,fm:+$('fm').value,fant:{},fhist:[],rounds:[],demo:false};save();draw()}
 $('start').onclick=()=>begin([...$('names').children].map((x,i)=>x.value.trim()||'Joueur '+(i+1)));
 $('demo').onclick=()=>{$('nb').value='3';names();begin(['Léa','Max','Zoé']);G.demo=true;save();example()};
 const save=()=>put('pc-game',G);
@@ -54,7 +55,7 @@ function draw(){$('setup').hidden=!!G;$('game').hidden=!G;if(!G){const h=get('pc
  $('rest').hidden=!G.alt;if(G.alt){$('rest').innerHTML=G.p.map((n,i)=>'<option value="'+i+'"'+(i===G.rounds.length%4?' selected':'')+'>'+esc(n)+' se repose</option>').join('')}
  const t=totals();$('tot').innerHTML=G.p.map((n,i)=>'<div>'+esc(n)+'<b>'+(t[i]>0?'+':'')+t[i]+'</b></div>').join('');
  $('round').textContent='Manche '+(G.rounds.length+1);$('undo').hidden=!G.rounds.length;hands()}
-function hands(){H={};tie={};$('hands').innerHTML=active().map(p=>'<div class="card"><h2>'+esc(G.p[p])+'</h2>'+ROW.map((r,k)=>'<div class="row"><label>'+r+'</label><select id="c'+p+'_'+k+'"><option value="">Choisir…</option>'+opts(COMB,k?[0,1,2,3,4,5,6,7,8]:[0,1,3])+'</select><select id="v'+p+'_'+k+'"><option value="">—</option>'+opts(VAL,[12,11,10,9,8,7,6,5,4,3,2,1,0])+'</select></div>').join('')+'<p class="warn" id="f'+p+'" hidden>Main mal rangée</p></div>').join('');
+function hands(){H={};tie={};const F=G.fant||{};const fl=Object.keys(F).map(i=>esc(G.p[i])+' : '+F[i].n+' cartes');$('fan').innerHTML=fl.length?'<div class="card" style="background:#fff4d6"><b>✨ Fantasy à la prochaine donne</b><br>'+fl.join('<br>')+'</div>':'';$('hands').innerHTML=active().map(p=>'<div class="card"><h2>'+esc(G.p[p])+((G.fant||{})[p]?' ✨ '+G.fant[p].n+' cartes':'')+'</h2>'+ROW.map((r,k)=>'<div class="row"><label>'+r+'</label><select id="c'+p+'_'+k+'"><option value="">Choisir…</option>'+opts(COMB,k?[0,1,2,3,4,5,6,7,8]:[0,1,3])+'</select><select id="v'+p+'_'+k+'"><option value="">—</option>'+opts(VAL,[12,11,10,9,8,7,6,5,4,3,2,1,0])+'</select></div>').join('')+'<p class="warn" id="f'+p+'" hidden>Main mal rangée</p></div>').join('');
  $('hands').querySelectorAll('select').forEach(s=>s.onchange=calc);calc()}
 const read=(p,k)=>{const c=$('c'+p+'_'+k).value,v=$('v'+p+'_'+k).value;return c===''||v===''?null:{c:+c,v:+v}};
 const str=h=>h.c*100+h.v;
@@ -74,11 +75,15 @@ function calc(){const a=active(),h={},foul={};let full=true;
   pts[i]+=s;pts[j]-=s;lines.push(esc(G.p[i])+' / '+esc(G.p[j])+' : '+(s>0?'+':'')+s)}
  $('ties').innerHTML=ask;$('ties').querySelectorAll('select').forEach(e=>e.onchange=()=>{tie[e.dataset.k]=+e.value;calc()});
  $('preview').innerHTML='<h2>Cette manche</h2>'+a.map(i=>'<p>'+esc(G.p[i])+' : <b>'+(pts[i]>0?'+':'')+pts[i]+'</b></p>').join('')+'<p class="sm">'+lines.join('<br>')+'</p>';return pts}
-function example(){const E=[[[1,9],[2,7],[4,8]],[[0,12],[1,11],[5,11]],[[0,10],[1,6],[2,10]],[[1,2],[3,4],[6,5]]];
+function fantasy(){const F={...(G.fant||{})};if(!G.fm)return{};active().forEach(p=>{const[t,m,b]=[0,1,2].map(k=>read(p,k)),was=F[p];delete F[p];
+ if(str(t)>str(m)||str(m)>str(b))return;
+ if(was){if(was.s<2&&m.c>=6)F[p]={n:was.n,s:2};return}
+ if(t.c===3||(t.c===1&&t.v>=10))F[p]={n:G.fm===1?14:t.c===3?17:t.v+4,s:1}});return F}
+function example(){const E=[[[1,10],[2,7],[4,8]],[[0,12],[1,11],[5,11]],[[0,10],[1,6],[2,10]],[[1,2],[3,4],[6,5]]];
  active().forEach((p,n)=>E[n].forEach(([c,v],k)=>{$('c'+p+'_'+k).value=c;$('v'+p+'_'+k).value=v}));calc()}
 $('ex').onclick=example;$('rest').onchange=hands;
-$('ok').onclick=()=>{const r=calc();if(!r)return;G.rounds.push(r);save();draw();scrollTo(0,0)};
-$('undo').onclick=()=>{G.rounds.pop();save();draw()};
+$('ok').onclick=()=>{const r=calc();if(!r)return;(G.fhist=G.fhist||[]).push(G.fant||{});G.fant=fantasy();G.rounds.push(r);save();draw();scrollTo(0,0)};
+$('undo').onclick=()=>{G.rounds.pop();G.fant=(G.fhist||[]).pop()||{};save();draw()};
 let armed=0;
 $('end').onclick=()=>{if(!armed){armed=1;$('end').textContent='Toucher encore pour terminer';setTimeout(()=>{armed=0;$('end').textContent='Terminer la partie'},3000);return}
  armed=0;$('end').textContent='Terminer la partie';if(G.rounds.length&&!G.demo){const t=totals(),h=get('pc-hist',[]);h.unshift({d:new Date().toLocaleDateString('fr-FR'),s:G.p.map((n,i)=>n+' '+(t[i]>0?'+':'')+t[i]).join(', ')});put('pc-hist',h.slice(0,30))}G=null;put('pc-game',null);draw()};
