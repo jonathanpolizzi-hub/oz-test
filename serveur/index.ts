@@ -20,7 +20,7 @@ function act(T, b, i) {
     return true;
   }
   if (b.a === "start" && host && !G && T.players.length > 1) {
-    T.G = { id: Date.now(), rounds: 0, mode: T.mode, P: T.players.map((p) => ({ name: p.name, bot: !!p.bot, score: 0, f: null })) };
+    T.G = { id: Date.now(), rounds: 0, mode: T.mode, rs: T.rs, nb: T.nb, P: T.players.map((p) => ({ name: p.name, bot: !!p.bot, score: 0, f: null })) };
     E.setG(T.G); E.newRound(); return true;
   }
   if (b.a === "put" && G && b.round === G.rounds) return E.submit(i, b.put);
@@ -40,7 +40,7 @@ Deno.serve(async (req) => {
       const { count } = await tables().select("code", { count: "exact", head: true });
       if (count > 300) return out({ error: "complet" }, 429);
       const me = { id: E.newId(), key: E.newId(24), name: E.clean(b.name) || "Hôte" };
-      const code = E.newId(6), T = { mode: b.mode === 2 ? 2 : 1, players: [me], G: null };
+      const code = E.newId(6), T = { mode: [0, 1, 2].includes(b.mode) ? b.mode : 1, rs: b.rs === 0 ? 0 : 1, nb: !!b.nb, players: [me], G: null };
       const { error } = await tables().insert({ code, state: T, version: 1 });
       if (error) throw error;
       return out({ code, id: me.id, key: me.key, ver: 1, view: view(T, 0) });

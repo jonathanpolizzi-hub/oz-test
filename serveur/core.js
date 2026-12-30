@@ -15,7 +15,7 @@ function cmp(a,b){for(let i=0;i<Math.max(a.length,b.length);i++){const x=a[i]??-
 function bonus(v,k){const[c,h]=v;if(k===0)return c===1?Math.max(0,h-3):c===3?10+h:0;if(k===1&&c===3)return 2;const b={4:2,5:4,6:6,7:10,8:h===12?25:15}[c]||0;return k===1?b*2:b}
 function judge(b){const v=b.map(val),foul=cmp(v[0],v[1])>0||cmp(v[1],v[2])>0;return{v,foul,roy:foul?0:v.reduce((t,x,k)=>t+bonus(x,k),0)}}
 function duel(a,b){if(a.foul&&b.foul)return 0;if(a.foul)return -6-b.roy;if(b.foul)return 6+a.roy;return[0,1,2].reduce((s,k)=>s+cmp(a.v[k],b.v[k]),0)+a.roy-b.roy}
-function fantasy(j,was,mode){const[t,m,b]=j.v;if(j.foul)return null;if(was)return was.s<2&&(m[0]>=6||b[0]>=7)?{n:14,s:2}:null;
+function fantasy(j,was,mode,rs){const[t,m,b]=j.v;if(j.foul||mode===0)return null;if(was)return rs!==0&&was.s<2&&(m[0]>=6||b[0]>=7)?{n:14,s:2}:null;
  if(t[0]===3||(t[0]===1&&t[1]>=10))return{n:mode===1?14:t[0]===3?17:t[1]+4,s:1};return null}
 // joueurs fictifs : essaient des placements et imaginent la suite
 const strength=(v,k)=>(v[0]*13+(v[1]??0))*[.02,.03,.04][k];
@@ -60,12 +60,12 @@ function submit(i,cards){const p=G.P[i];if(!p||G.done||p.sub||!(p.f||i===G.cur)|
  if(p.f){p.pending=b;p.sub=true;p.dis.push(...p.hand.filter(c=>!used.has(c)));p.hand=[];
    if(G.cur===null&&G.P.every(q=>!q.f||q.sub)){nextTurn()}else publish();return true}
  place(p,b);nextTurn();return true}
-function finish(){G.done=true;G.cur=null;const J=G.P.map(p=>judge(p.board)),pts=G.P.map(()=>0),lines=[];
+function finish(){G.done=true;G.cur=null;const J=G.P.map(p=>judge(p.board));if(G.nb)J.forEach(j=>j.roy=0);const pts=G.P.map(()=>0),lines=[];
  for(let a=0;a<J.length;a++)for(let b=a+1;b<J.length;b++){const s=duel(J[a],J[b]);pts[a]+=s;pts[b]-=s;lines.push(G.P[a].name+' / '+G.P[b].name+' : '+sign(s))}
- G.P.forEach((p,i)=>{p.score+=pts[i];p.f=fantasy(J[i],p.f,G.mode);p.hand=[]});
+ G.P.forEach((p,i)=>{p.score+=pts[i];p.f=fantasy(J[i],p.f,G.mode,G.rs);p.hand=[]});
  G.res={lines,rows:G.P.map((p,i)=>({n:p.name,pts:pts[i],foul:J[i].foul,roy:J[i].roy,fan:p.f?p.f.n:0}))};
  saveGame({id:G.id,r:G.rounds,p:G.P.map(p=>({n:p.name,s:p.score}))});publish()}
-function viewOf(i){const me=G.P[i];return{t:'game',me:i,id:G.id,round:G.rounds,done:G.done,res:G.res,cur:G.cur,need:needOf(me,i),hand:me.sub?[]:me.hand,
+function viewOf(i){const me=G.P[i];return{t:'game',me:i,id:G.id,round:G.rounds,done:G.done,res:G.res,cur:G.cur,need:needOf(me,i),nb:G.nb,hand:me.sub?[]:me.hand,
  wait:G.P.filter(p=>p.f&&!p.sub).map(p=>p.name),
  P:G.P.map((p,j)=>{let b=j===i&&p.pending?p.pending:p.board;
   if(j!==i&&!G.done&&(p.f||me.f))b=(p.f?[[],[],[]]:b).map((r,k)=>p.f?Array(CAP[k]).fill(-1):r.map(()=>-1));
