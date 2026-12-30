@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8"><title>Poker chinois · Groupes et classement</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<html lang="fr"><head><meta charset="utf-8"><title>Poker chinois · Accueil</title><link rel="apple-touch-icon" href="icon-180.png"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;background:radial-gradient(ellipse at 50% 20%,#1d3a5c,#0a1526 80%) fixed #0a1526;color:#fff;min-height:100vh;padding:14px 10px 30px;max-width:430px;margin:auto;text-align:center}
@@ -9,24 +9,40 @@ h1{font-family:Georgia,serif;font-size:24px;margin:8px 0 12px}h2{font-size:16px;
 .l .m{font-size:24px;width:34px;text-align:center;flex:none}.l div{flex:1;font-size:13px;color:#b9c4d4}.l div b{display:block;font-size:17px;color:#fff}
 .l>b{font-size:22px;font-variant-numeric:tabular-nums}
 select,button,input,.wa{width:100%;font:inherit;font-size:16px;font-weight:700;border:0;border-radius:999px;padding:13px;margin-bottom:8px;background:#fff;color:#1d1d1f;display:block}
-.wa{background:#25d366;color:#fff}[hidden]{display:none!important}.ex{color:#ffd60a;font-weight:700;margin-bottom:8px;font-size:14px}p{font-size:14px;line-height:1.5}
+.wa{background:#25d366;color:#fff}.big{display:block;background:#007aff;color:#fff;font-size:19px;font-weight:700;border-radius:18px;padding:18px;margin-bottom:10px}
+body[data-view=accueil] [data-v]:not([data-v~=accueil]),body[data-view=comptes] [data-v]:not([data-v~=comptes]),body[data-view=classement] [data-v]:not([data-v~=classement]),body[data-view=groupes] [data-v]:not([data-v~=groupes]){display:none!important}
+[hidden]{display:none!important}.ex{color:#ffd60a;font-weight:700;margin-bottom:8px;font-size:14px}p{font-size:14px;line-height:1.5}
 </style></head><body>
-<p style="text-align:left"><a href="./">‹ Le jeu</a> · <a href="compteur.html">Compteur</a></p>
-<h1>🏆 Classement</h1>
-<select id="group"></select>
-<div id="gbox" class="p" hidden><h2 id="gname"></h2><p style="margin-bottom:8px">Code : <b id="gcode" style="letter-spacing:1px"></b></p><a class="wa" id="ginv" target="_blank" rel="noopener">Inviter dans le groupe (WhatsApp)</a><button id="gcopy">Copier le lien du groupe</button><button id="gleave" style="margin:0">Quitter ce groupe</button></div>
+<h1 data-v="accueil">Poker chinois ♠</h1><h1 data-v="comptes">💶 Les comptes</h1><h1 data-v="classement">🏆 Classement</h1><h1 data-v="groupes">👥 Mes groupes</h1>
+<select id="group" aria-label="Quel groupe"></select>
 <p id="state" class="ex"></p>
-<div id="acc" class="p" hidden><h2>💶 Les comptes</h2><div id="debts"></div>
-<p style="margin:12px 0 6px;font-weight:700">Noter un remboursement</p><select id="pfrom" aria-label="Qui a payé"></select><select id="pto" aria-label="À qui"></select><input id="pamt" inputmode="decimal" placeholder="Montant en €"><button id="pbtn" style="margin:0;background:#007aff;color:#fff">C’est payé</button><p id="pmsg" class="ex" style="margin:8px 0 0"></p><div id="pays"></div></div>
-<div id="ex" class="ex" hidden>Exemple avec des joueurs fictifs</div>
-<select id="season"></select>
-<div id="out"></div>
-<a class="wa" id="wa" target="_blank" rel="noopener">Envoyer le récap sur WhatsApp</a>
-<button id="demo"></button>
+<div id="ex" class="ex" data-v="accueil comptes classement" hidden>Exemple avec des joueurs fictifs</div>
+
+<div data-v="accueil">
+<a class="big" id="resume" href="./#jouer" style="background:#ff9f0a" hidden>▶️ Reprendre la partie</a>
+<a class="big" href="./#jouer">🃏 Nouvelle partie</a>
+<div class="p" id="dash"></div>
+</div>
+
+<div data-v="comptes">
+<div id="nodebt" class="p" hidden><p>Aucun montant pour l’instant. Choisis une valeur du point en créant une partie.</p></div>
+<div id="acc" hidden>
+<div class="p"><h2>Qui doit quoi</h2><div id="debts"></div></div>
+<div class="p"><h2>Noter un remboursement</h2><select id="pfrom" aria-label="Qui a payé"></select><select id="pto" aria-label="À qui"></select><input id="pamt" inputmode="decimal" placeholder="Montant en €"><button id="pbtn" style="margin:0;background:#007aff;color:#fff">C’est payé</button><p id="pmsg" class="ex" style="margin:8px 0 0"></p></div>
+<div id="pays"></div></div></div>
+
+<div data-v="classement"><select id="season"></select><div id="out"></div>
+<a class="wa" id="wa" target="_blank" rel="noopener">Envoyer le récap sur WhatsApp</a></div>
+
+<div data-v="accueil comptes classement"><button id="demo"></button></div>
 <p id="note" style="color:#b9c4d4;font-size:12px;margin-bottom:12px"></p>
-<div class="p" id="groupes"><h2>Créer un groupe</h2><input id="gnew" maxlength="24" placeholder="Nom du groupe (ex. Les jeudis)"><button id="gcreate" style="margin-bottom:14px">Créer</button>
-<h2>Rejoindre un groupe</h2><input id="gjoin" placeholder="Code reçu d'un ami" maxlength="12" autocapitalize="off" autocomplete="off"><button id="gbtn" style="margin:0">Rejoindre</button></div>
+
+<div data-v="groupes">
+<div id="gbox" class="p" hidden><h2 id="gname"></h2><p style="margin-bottom:8px">Code : <b id="gcode" style="letter-spacing:1px"></b></p><a class="wa" id="ginv" target="_blank" rel="noopener">Inviter dans le groupe (WhatsApp)</a><button id="gcopy">Copier le lien du groupe</button><button id="gleave" style="margin:0">Quitter ce groupe</button></div>
+<div class="p"><h2>Créer un groupe</h2><input id="gnew" maxlength="24" placeholder="Nom du groupe (ex. Les jeudis)"><button id="gcreate" style="margin-bottom:14px">Créer</button>
+<h2>Rejoindre un groupe</h2><input id="gjoin" placeholder="Code reçu d'un ami" maxlength="12" autocapitalize="off" autocomplete="off"><button id="gbtn" style="margin:0">Rejoindre</button></div></div>
 <script src="commun.js"></script>
+<script src="nav.js"></script>
 <script>
 const $=i=>document.getElementById(i),esc=x=>String(x).replace(/[<>&"]/g,c=>'&#'+c.charCodeAt(0)+';'),sign=n=>(n>0?'+':'')+n;
 const day=(m,d)=>new Date(2026,m,d,21).getTime();
@@ -41,7 +57,7 @@ function draw(){const real=games(),ex=demo||(!cur&&!real.length),all=(ex?EXAMPLE
  drawAccounts(ex?[...EXAMPLE,...exPays]:real,ex);
  const list=PC.groups(),g=list.find(x=>x.c===cur);
  $('group').innerHTML='<option value="">Toutes mes parties (ce téléphone)</option>'+list.map(x=>'<option value="'+x.c+'">Groupe : '+esc(x.n)+'</option>').join('');$('group').value=g?cur:'';
- $('gbox').hidden=!g;if(g){const link=location.origin+location.pathname+'?g='+g.c;$('gname').textContent='👥 '+g.n;$('gcode').textContent=g.c;
+ $('gbox').hidden=!g;$('note').dataset.v=g?'accueil comptes classement groupes':'accueil comptes classement';if(g){const link=location.origin+location.pathname+'?g='+g.c;$('gname').textContent='👥 '+g.n;$('gcode').textContent=g.c;
   $('ginv').href='https://wa.me/?text='+encodeURIComponent('Rejoins notre groupe de poker chinois « '+g.n+' » : '+link+' (code : '+g.c+')');$('gcopy').onclick=()=>navigator.clipboard?.writeText(link).then(()=>$('gcopy').textContent='Lien copié ✅')}
  $('note').textContent=g?'Historique partagé : tous les membres voient les mêmes parties.':'Ces parties sont gardées sur ce téléphone seulement.';
  const years=[...new Set(all.map(g=>new Date(g.id).getFullYear()))];const prev=pick;
@@ -64,12 +80,19 @@ function draw(){const real=games(),ex=demo||(!cur&&!real.length),all=(ex?EXAMPLE
  const text='🏆 Poker chinois'+(g?' · '+g.n:'')+(ex?' (exemple)':'')+', '+(s==='all'?'depuis toujours':'saison '+s)+'\n'+rank.map(([n,x],i)=>(i+1)+'. '+n+' '+sign(x.s)+' pts'+(paid?' ('+PC.money(x.c)+')':'')).join('\n')+(best?'\n💥 Plus gros coup : '+best.n+', '+best.t:'');
  $('wa').href='https://wa.me/?text='+encodeURIComponent(text+(lines.length?'\n💶 Comptes :\n'+lines.map(d=>d.from+' doit '+PC.euro(d.c)+' à '+d.to).join('\n'):''))}
 let shown=false,lines=[];
+function drawDash(list){const G=list.filter(g=>!g.pay),t={};G.forEach(g=>g.p.forEach(p=>t[p.n]=(t[p.n]||0)+p.s));
+ const top=Object.entries(t).sort((a,b)=>b[1]-a[1])[0],last=[...G].sort((a,b)=>b.id-a.id)[0],money=PC.balances(list).length;
+ const row=(icon,small,big,to,label)=>'<div class="l"><span class="m">'+icon+'</span><div>'+small+'<b>'+big+'</b></div><a href="#'+to+'" style="font-weight:700">'+label+' ›</a></div>';
+ $('dash').innerHTML=!G.length&&!money?'<p>Aucune partie pour l’instant. Touche « Nouvelle partie ».</p>':
+  (money?row('💶','À régler',lines.length?lines.slice(0,3).map(d=>esc(d.from)+' doit '+PC.euro(d.c)+' à '+esc(d.to)).join('<br>')+(lines.length>3?'<br>…':''):'Tout est soldé ✅','comptes','Régler'):'')+
+  (top?row('🏆','En tête',esc(top[0])+' · '+sign(top[1])+' pts','classement','Voir'):'')+
+  (last?row('🕘','Dernière partie, '+new Date(last.id).toLocaleDateString('fr-FR',{day:'numeric',month:'long'}),last.p.map(p=>esc(p.n)+' '+sign(p.s)).join(', '),'classement','Voir'):'')}
 function drawAccounts(list,ex){shown=ex;const bal=PC.balances(list),pays=list.filter(g=>g.pay).sort((a,b)=>b.id-a.id);
- $('acc').hidden=!bal.length;lines=PC.debts(bal,1);if(!bal.length)return;
+ $('acc').hidden=!bal.length;$('nodebt').hidden=!!bal.length;lines=PC.debts(bal,1);drawDash(list);$('resume').hidden=!PC.get('pcj-live',null);if(!bal.length)return;
  $('debts').innerHTML=lines.length?lines.map((d,i)=>'<div class="l"><div><b>'+esc(d.from)+' → '+esc(d.to)+'</b>doit '+PC.euro(d.c)+'</div><button data-i="'+i+'" style="width:auto;margin:0;padding:8px 14px;font-size:14px">Régler</button></div>').join(''):'<p>✅ Tout est soldé.</p>';
  const names=bal.map(b=>b.n).sort((a,b)=>a.localeCompare(b)),a=$('pfrom').value,b=$('pto').value,opts=(first,v)=>'<option value="">'+first+'</option>'+names.map(n=>'<option'+(n===v?' selected':'')+'>'+esc(n)+'</option>').join('');
  $('pfrom').innerHTML=opts('Qui a payé ?',a);$('pto').innerHTML=opts('À qui ?',b);
- $('pays').innerHTML=pays.length?'<p style="margin-top:12px;font-weight:700">Remboursements</p>'+pays.slice(0,15).map(g=>'<div class="l"><div>'+new Date(g.id).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' · '+esc(g.pay.from)+' a payé <b style="display:inline;font-size:13px">'+PC.euro(g.pay.c)+'</b> à '+esc(g.pay.to)+'</div><button data-del="'+g.id+'" style="width:auto;margin:0;padding:6px 12px;font-size:13px">Annuler</button></div>').join(''):''}
+ $('pays').innerHTML=pays.length?'<div class="p"><h2>Déjà remboursé</h2>'+pays.slice(0,15).map(g=>'<div class="l"><div>'+new Date(g.id).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' · '+esc(g.pay.from)+' a payé <b style="display:inline;font-size:13px">'+PC.euro(g.pay.c)+'</b> à '+esc(g.pay.to)+'</div><button data-del="'+g.id+'" style="width:auto;margin:0;padding:6px 12px;font-size:13px">Annuler</button></div>').join('')+'</div>':''}
 // ajoute ou annule un remboursement : groupe partagé, téléphone, ou exemple
 async function write(x){if(shown){exPays=exPays.filter(g=>g.id!==x.id);if(x.r)exPays.push(x);return true}
  if(!cur){PC.savePay(x);return true}
@@ -93,7 +116,7 @@ $('gcreate').onclick=async()=>{const n=PC.text($('gnew').value);if(!n)return $('
  $('gnew').value='';PC.addGroup({c:d.g,n:d.name});await open(d.g);scrollTo(0,0)};
 $('gbtn').onclick=()=>{const c=PC.code($('gjoin').value);if(!c)return $('gjoin').focus();$('gjoin').value='';scrollTo(0,0);open(c,true)};
 let armed=0;$('gleave').onclick=()=>{if(!armed){armed=1;$('gleave').textContent='Toucher encore pour quitter';setTimeout(()=>{armed=0;$('gleave').textContent='Quitter ce groupe'},3000);return}armed=0;$('gleave').textContent='Quitter ce groupe';PC.leave(cur);open('')};
-const invited=PC.code(new URLSearchParams(location.search).get('g'));if(invited)history.replaceState(null,'',location.pathname);
+const invited=PC.code(new URLSearchParams(location.search).get('g'));if(invited){history.replaceState(null,'',location.pathname+'#groupes');dispatchEvent(new Event('hashchange'))}
 open(invited||(PC.groups().some(g=>g.c===cur)?cur:''),!!invited);
 addEventListener('pageshow',e=>{if(e.persisted)open(PC.get('pcj-group',''))});
 </script></body></html>

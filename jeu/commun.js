@@ -8,7 +8,7 @@ const PC=(()=>{
  // valeur du point en centimes (0 = on joue pour les points)
  const euro=c=>(c/100).toFixed(2).replace('.',',')+' €',money=c=>(c>0?'+':'')+euro(c);
  function valueSelect(sel,free,value,change){const V=[0,5,10,20,50,100,200];
-  sel.innerHTML=V.map(c=>'<option value="'+c+'">'+(c?'1 point = '+euro(c):'Valeur du point : aucune (juste les points)')+'</option>').join('')+'<option value="x">Autre montant…</option>';
+  sel.innerHTML=V.map(c=>'<option value="'+c+'">'+(c?'1 point = '+euro(c):'Sans argent (juste les points)')+'</option>').join('')+'<option value="x">Autre montant…</option>';
   const read=()=>sel.value==='x'?Math.max(0,Math.min(100000,Math.round(parseFloat(String(free.value).replace(',','.'))*100)||0)):+sel.value;
   if(V.includes(value))sel.value=value;else{sel.value='x';free.value=value/100}
   free.hidden=sel.value!=='x';sel.onchange=()=>{free.hidden=sel.value!=='x';change()};free.oninput=change;return read}

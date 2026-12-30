@@ -16,7 +16,6 @@ button{width:100%;border:0;border-radius:999px;padding:14px;font-size:16px;font-
 [hidden]{display:none!important}
 </style></head><body>
 <h1>Poker chinois <span>♥</span></h1>
-<p style="text-align:center;margin-bottom:10px"><a href="./" style="color:#007aff">‹ Le jeu</a> · <a href="classement.html" style="color:#007aff">🏆 Classement</a></p>
 <section id="setup">
  <div class="card"><h2>Nouvelle partie</h2><select id="nb"><option value="2">2 joueurs</option><option value="3" selected>3 joueurs</option><option value="4">4 joueurs</option></select><div id="names"></div>
  <select id="alt" hidden><option value="1">4 joueurs : un se repose à tour de rôle</option><option value="0">4 joueurs : tous jouent ensemble</option></select>
@@ -44,6 +43,7 @@ button{width:100%;border:0;border-radius:999px;padding:14px;font-size:16px;font-
 <div class="card sm" style="margin-top:12px"><b>Comment on compte</b><br>Chaque joueur affronte chacun des autres. 1 point par ligne gagnée, 1 point en moins par ligne perdue. Les 3 lignes gagnées : 3 points.<br>Joueur qui saute, main mal rangée (le bas doit être le plus fort, puis le milieu, puis le haut) : 6 points pour chaque adversaire.<br><b>Fantasy</b> : paire de Dames ou mieux en haut, main bien rangée. Pendant une Fantasy, un full ou mieux au milieu, ou un carré ou mieux en bas, en donne une deuxième (14 cartes), pas une troisième.</div>
 <div class="card sm" style="margin-top:12px"><b>Grille des combinaisons</b><table style="width:100%;text-align:center;border-collapse:collapse"><tr><th style="text-align:left">Main</th><th>Haut</th><th>Milieu</th><th>Bas</th></tr><tr><td style="text-align:left">Suite</td><td>–</td><td>4</td><td>2</td></tr><tr><td style="text-align:left">Couleur</td><td>–</td><td>8</td><td>4</td></tr><tr><td style="text-align:left">Full</td><td>–</td><td>12</td><td>6</td></tr><tr><td style="text-align:left">Carré</td><td>–</td><td>20</td><td>10</td></tr><tr><td style="text-align:left">Quinte flush</td><td>–</td><td>30</td><td>15</td></tr><tr><td style="text-align:left">Quinte flush royale</td><td>–</td><td>50</td><td>25</td></tr><tr><td style="text-align:left">Brelan</td><td>voir dessous</td><td>2</td><td>–</td></tr></table><p><b>Paire en haut</b> : 66 = 1, 77 = 2, 88 = 3, 99 = 4, 10 = 5, Valets = 6, Dames = 7, Rois = 8, As = 9.</p><p><b>Brelan en haut</b> : 222 = 10, puis 1 de plus par rang, jusqu'aux As = 22.</p><p>Ces points se comptent même si la ligne est perdue, sauf si le joueur saute.</p></div>
 <script src="commun.js"></script>
+<script src="nav.js"></script>
 <script>
 const $=i=>document.getElementById(i),esc=x=>String(x).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};

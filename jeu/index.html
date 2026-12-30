@@ -30,27 +30,33 @@ button{font-weight:700}button:disabled{opacity:.4}.blue{background:#007aff;color
 #qr{display:flex;justify-content:center}#qr:not(:empty){background:#fff;padding:10px;border-radius:12px;width:190px;margin:0 auto 10px}
 #wa{display:block;background:#25d366;color:#fff;text-decoration:none;font-weight:700;border-radius:999px;padding:13px;margin-bottom:8px}
 #histo p{font-size:14px;text-align:left;margin:4px 6px}[hidden]{display:none!important}
+details{margin:4px 0 8px;text-align:center}summary{font-weight:700;padding:11px;border:1px solid var(--line);border-radius:999px;margin-bottom:8px;cursor:pointer;list-style:none}summary::after{content:" ▾"}details[open] summary::after{content:" ▴"}
 #theme{position:fixed;top:6px;right:8px;width:40px;height:40px;padding:0;background:var(--panel);box-shadow:none}
 </style></head><body>
 <h1>Poker chinois ♠</h1>
 <button id="theme" aria-label="Changer le plateau">🎨</button>
 <div id="setup" class="panel">
-<p style="margin-bottom:8px">Mode test : contre des bots</p>
 <input id="n0" placeholder="Ton prénom" maxlength="12">
-<select id="nb"><option value="2">2 adversaires (bots)</option><option value="1">1 adversaire (bot)</option></select>
-<input id="n1" placeholder="Nom du bot 1 (Léa)" maxlength="12">
-<input id="n2" placeholder="Nom du bot 2 (Max)" maxlength="12">
 <select id="grp"></select>
-<p style="margin:4px 0 8px;font-weight:700">Vos règles</p>
+<select id="pv"></select>
+<input id="pvx" type="number" inputmode="decimal" step="0.01" min="0.01" placeholder="Valeur d’un point en € (ex. 0,30)" hidden>
+<button class="blue" id="invite">👥 Créer la partie et inviter</button>
+<details><summary>Règles de la table</summary>
 <div style="display:flex;gap:6px"><select id="fm"><option value="1">Fantasy standard</option><option value="2">Fantasy plus</option><option value="0">Sans Fantasy</option></select><button id="q" style="width:48px;flex:none">?</button></div>
 <select id="rs"><option value="1">Rester en Fantasy : oui</option><option value="0">Rester en Fantasy : non</option></select>
 <select id="bo"><option value="1">Bonus des combinaisons : oui</option><option value="0">Bonus des combinaisons : non</option></select>
-<select id="pv"></select>
-<input id="pvx" type="number" inputmode="decimal" step="0.01" min="0.01" placeholder="Valeur d’un point en € (ex. 0,30)" hidden>
 <p id="help" hidden style="font-size:14px;text-align:left;margin:0 6px 10px"><b>Entrée en Fantasy :</b> paire de Dames ou mieux en haut, sans sauter.<br><b>Standard :</b> toujours 14 cartes.<br><b>Plus :</b> Dames 14, Rois 15, As 16, brelan 17.<br><b>Rester :</b> une seule fois, avec un carré ou mieux en bas, ou un full ou mieux au milieu. Toujours 14 cartes.</p>
-<button class="blue" id="start">Distribuer</button>
-<button id="invite">👥 Inviter des amis</button>
-<div style="display:flex;gap:6px"><input id="codein" placeholder="Code d'une table" maxlength="6" autocapitalize="off"><button id="codego" style="width:120px;flex:none">Rejoindre</button></div>
+</details>
+<details><summary>Rejoindre avec un code</summary>
+<div style="display:flex;gap:6px"><input id="codein" placeholder="Code d'une table" maxlength="6" autocapitalize="off"><button id="codego" style="width:120px;flex:none">Rejoindre</button></div></details>
+<details><summary>M’entraîner contre des bots</summary>
+<select id="nb"><option value="2">2 adversaires (bots)</option><option value="1">1 adversaire (bot)</option></select>
+<input id="n1" placeholder="Nom du bot 1 (Léa)" maxlength="12">
+<input id="n2" placeholder="Nom du bot 2 (Max)" maxlength="12">
+<div id="friends"><p style="font-weight:700">Mes amis</p>
+<div id="flist"></div>
+<div style="display:flex;gap:6px"><input id="fname" placeholder="Prénom" maxlength="12"><button id="fadd" style="width:110px;flex:none">Ajouter</button></div></div>
+<button class="blue" id="start">Distribuer</button></details>
 <p id="install" hidden style="font-size:13px">📲 <b>Installer l’appli (iPhone) :</b> dans Safari, bouton Partager, puis « Sur l’écran d’accueil ».</p>
 </div>
 <div id="join" class="panel" hidden><div id="jform"><p style="margin-bottom:8px">Tu es invité à la table</p><input id="jname" placeholder="Ton prénom" maxlength="12"><button class="blue" id="jbtn">Rejoindre</button></div><p id="jmsg"></p></div>
@@ -58,12 +64,7 @@ button{font-weight:700}button:disabled{opacity:.4}.blue{background:#007aff;color
 <a id="wa" target="_blank" rel="noopener">Envoyer par WhatsApp</a><button id="copy">Copier le lien</button><p style="font-size:14px">Code de la table : <b id="tcode" style="font-size:20px;letter-spacing:2px"></b></p><div id="plist" style="margin:8px 0"></div><p id="lwait" hidden style="margin-bottom:8px">En attente du début…</p>
 <button id="addbot">Ajouter un bot</button><button class="blue" id="go">Commencer</button><button id="cancel">Annuler</button>
 <p style="font-size:13px">🔒 Les cartes sont mélangées sur un serveur : personne à la table ne peut les voir.</p></div>
-<div id="friends" class="panel"><b>Mes amis</b>
-<div id="flist"></div>
-<div style="display:flex;gap:6px"><input id="fname" placeholder="Prénom" maxlength="12"><button id="fadd" style="width:110px;flex:none">Ajouter</button></div>
-</div>
-<button id="hbtn">👥 Mes groupes et classement</button>
-<button id="cbtn">🃏 Compter les points (vraies cartes)</button>
+<button id="cbtn">✏️ Vraies cartes : compter les points</button>
 <div id="table" hidden>
 <div id="opp"></div>
 <div class="panel" id="me"></div>
@@ -76,6 +77,11 @@ button{font-weight:700}button:disabled{opacity:.4}.blue{background:#007aff;color
 <button id="quit" style="margin-top:6px">Terminer la partie</button>
 </div>
 <script src="commun.js"></script>
+<script src="nav.js"></script>
+<script>
+// à l’ouverture de l’appli : le tableau de bord, sauf invitation ou partie en cours
+if(!location.search&&!location.hash&&!PC.get('pcj-live',null))location.replace('classement.html#accueil')
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
@@ -119,7 +125,7 @@ $('theme').onclick=()=>{theme=(theme+1)%THEMES.length;paint();try{localStorage.s
 const clean=t=>String(t??'').replace(/[<>&"]/g,'').trim().slice(0,12);
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const sign=n=>(n>0?'+':'')+n,newId=()=>Array.from({length:12},()=>'abcdefghjkmnpqrstuvwxyz23456789'[rnd(31)]).join('');
-const show=(ids,on)=>ids.forEach(i=>$(i).hidden=!on),HOME=['setup','friends','hbtn','cbtn'];
+const show=(ids,on)=>ids.forEach(i=>$(i).hidden=!on),HOME=['setup','cbtn'];
 
 // ---------- moteur (tourne sur le téléphone de l'hôte) ----------
 let G=null,V=null,put=[],sel=null,vkey='',online=false,isGuest=false;
@@ -168,7 +174,7 @@ function rowsHTML(p,mine){return [0,1,2].map(k=>{const cs=p.board[k],add=mine?pu
  return '<div class="row'+(mine&&sel!=null&&cs.length+add.length<CAP[k]?' can':'')+'" data-k="'+k+'">'+h+'</div>'}).join('')}
 const title=(p,on)=>'<div class="who"><span>'+(on?'▶ ':'')+clean(p.name)+(p.fan?' ✨'+p.fan:'')+'</span><span>'+sign(p.score)+' pts'+(V.pv?' · '+PC.money(p.score*V.pv):'')+'</span></div>';
 const left=()=>V.hand.filter(c=>!put.some(x=>x.c===c));
-function setView(v){V=v;const key=v.id+':'+v.round+':'+v.hand.join();if(key!==vkey){vkey=key;put=[];sel=null}
+function setView(v){V=v;document.body.classList.add('playing','nav-top');$('back').hidden=false;const key=v.id+':'+v.round+':'+v.hand.join();if(key!==vkey){vkey=key;put=[];sel=null}
  show([...HOME,'lobby','join'],false);$('table').hidden=false;if(v.done)remember();render()}
 function render(){const me=V.P[V.me];
  $('opp').innerHTML=V.P.map((p,i)=>i===V.me?'':'<div class="panel mini'+(V.cur===i?' turn':'')+'">'+title(p,V.cur===i)+rowsHTML(p,false)+'</div>').join('');
@@ -231,7 +237,7 @@ const publish=()=>setView(viewOf(0));
 async function api(a,extra){const r=await fetch(FN,{method:'POST',headers:{'content-type':'application/json',apikey:KEY},body:JSON.stringify({a,...T,...extra})});return r.json()}
 async function act(a,extra){const code=T?.code;try{const d=await api(a,extra);if(!online||T?.code!==code)return d;if(d.changed)ping?.send({type:'broadcast',event:'ping',payload:{}});apply(d);return d}
  catch(e){$('msg').textContent='Connexion perdue, nouvel essai…';return{error:'net'}}}
-function gone(text){stop();show([...HOME,'table','lobby'],false);$('join').hidden=false;$('jform').hidden=true;$('jmsg').innerHTML=text+'<br><br><a href="'+location.pathname+'" style="color:inherit">Retour à l’accueil</a>'}
+function gone(text){stop();document.body.classList.remove('playing');show([...HOME,'table','lobby'],false);$('join').hidden=false;$('jform').hidden=true;$('jmsg').innerHTML=text+'<br><br><a href="'+location.pathname+'" style="color:inherit">Retour à l’accueil</a>'}
 function apply(d){if(d.error){if(d.error==='gone'||d.error==='inconnu'){store('pcj-live',null);gone('La partie est terminée.')}return}
  const v=d.view;if(v.gr)PC.addGroup(v.gr);if(d.ver<=lastVer)return;lastVer=d.ver;isGuest=!v.host;clearTimeout(tickT);
  if(v.t==='lobby')return drawLobby(v);
@@ -241,7 +247,7 @@ function listen(){online=true;store('pcj-live',T.code);history.replaceState(null
  clearInterval(pollT);pollT=setInterval(()=>{if(!document.hidden)act('get')},3000);
  if(window.supabase){sb=sb||supabase.createClient(URL_SB,KEY);ping=sb.channel('pc-'+T.code);ping.on('broadcast',{event:'ping'},()=>act('get')).subscribe()}}
 function stop(){online=false;clearInterval(pollT);clearTimeout(tickT);if(sb)sb.removeAllChannels();ping=null;lastVer=0;V=null;T=null}
-function drawLobby(v){show([...HOME,'table','join'],false);$('lobby').hidden=false;
+function drawLobby(v){document.body.classList.remove('playing');show([...HOME,'table','join'],false);$('lobby').hidden=false;
  const link=location.origin+location.pathname+'?t='+T.code;
  if($('qr').dataset.c!==T.code){$('qr').dataset.c=T.code;$('qr').innerHTML='';if(window.QRCode)new QRCode($('qr'),{text:link,width:170,height:170});$('copy').textContent='Copier le lien'}
  $('tcode').textContent=T.code;$('wa').href='https://wa.me/?text='+encodeURIComponent('Viens jouer au poker chinois : '+link);
@@ -268,18 +274,20 @@ $('flist').onclick=e=>{const b=e.target.closest('button');if(!b)return;const {f,
  drawFriends()};
 ['n1','n2','nb'].forEach(i=>$(i).addEventListener('input',drawFriends));
 PC.groupSelect($('grp'));addEventListener('pageshow',()=>PC.groupSelect($('grp')));
-$('hbtn').onclick=()=>location.href='classement.html';
 $('cbtn').onclick=()=>location.href='compteur.html';
 const R0=PC.rules();const saveRules=()=>PC.put('pcj-rules',{fm:+$('fm').value,rs:+$('rs').value,bo:+$('bo').value,pv:pvRead()});
 const pvRead=PC.valueSelect($('pv'),$('pvx'),R0.pv,()=>saveRules());$('fm').value=R0.fm;$('rs').value=R0.rs;$('bo').value=R0.bo;
 ['fm','rs','bo'].forEach(i=>$(i).onchange=saveRules);
 ['n0','n1','n2'].forEach(i=>{try{$(i).value=clean(localStorage.getItem('pcj-'+i)||'')}catch(e){}});
+// Retour pendant une partie : en ligne elle reste ouverte ; contre les bots, il faut confirmer
+let leaving=0;window.onBack=()=>{if($('table').hidden||!V)return false;if(online){location.href='classement.html#accueil';return true}
+ if(!leaving){leaving=1;$('back').textContent='Quitter ? Touche encore';setTimeout(()=>{leaving=0;$('back').textContent='‹ Retour'},3000)}else{leaving=0;$('back').textContent='‹ Retour';home()}return true};
 $('q').onclick=()=>$('help').hidden=!$('help').hidden;
 $('start').onclick=()=>{online=false;isGuest=false;const names=['Toi','Léa','Max'].map((d,i)=>{const v=clean($('n'+i).value);try{localStorage.setItem('pcj-n'+i,v)}catch(e){}return v||d});
  G={id:Date.now(),rounds:0,mode:+$('fm').value,rs:+$('rs').value,nb:$('bo').value==='0',pv:pvRead(),P:Array.from({length:+$('nb').value+1},(_,i)=>({id:i?null:'host',name:names[i],bot:i>0,score:0,f:null}))};newRound()};
 $('next').onclick=()=>{if(online)act('next');else newRound();scrollTo(0,0)};
 async function home(){if(online){const host=!isGuest,code=T.code;if(host){const r=await api('end').catch(()=>null);if(r)ping?.send({type:'broadcast',event:'ping',payload:{}})}store('pcj-live',null);if(!host)store('pcj-me-'+code,null);setTimeout(()=>location.href=location.pathname,250);return}
- G=V=null;show(['table','lobby','join'],false);show(HOME,true);drawFriends();scrollTo(0,0)}
+ G=V=null;document.body.classList.remove('playing');show(['table','lobby','join'],false);show(HOME,true);drawFriends();scrollTo(0,0)}
 let quitting=false;
 $('quit').onclick=()=>{if(!V.done&&!quitting){quitting=true;$('quit').textContent='Touche encore pour quitter';setTimeout(()=>{quitting=false;$('quit').textContent='Terminer la partie'},3000);return}quitting=false;$('quit').textContent='Terminer la partie';home()};
 $('cancel').onclick=home;
