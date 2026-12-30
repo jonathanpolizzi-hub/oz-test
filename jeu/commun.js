@@ -1,5 +1,7 @@
 // Partagé par le jeu, le compteur et le classement (même historique, mêmes règles)
 const PC=(()=>{
+ // remise à zéro du 30 déc. 2026 : efface une seule fois les parties d'essai gardées sur le téléphone
+ try{if(!localStorage.getItem('pcj-zero')){['pcj-games','pcj-live','pc-hist','pc-game'].forEach(k=>localStorage.removeItem(k));localStorage.setItem('pcj-zero','1')}}catch(e){}
  const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
  const N=['2','3','4','5','6','7','8','9','10','Valet','Dame','Roi','As'],PL=['2','3','4','5','6','7','8','9','10','Valets','Dames','Rois','As'];
  const de=r=>(r===12?'d’':'de ')+PL[r];

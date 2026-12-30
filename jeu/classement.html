@@ -53,7 +53,7 @@ const EXAMPLE=[
 let demo=false,pick='';let exPays=[{id:day(11,28),r:1,p:[],pay:{from:'Max',to:'Toi',c:100}}];
 let cur=PC.get('pcj-group',''),shared=[];
 const games=()=>cur?shared:PC.get('pcj-games',[]).filter(g=>g.src!=='test');
-function draw(){const real=games(),ex=demo||(!cur&&!real.length),all=(ex?EXAMPLE:real).filter(g=>!g.pay);
+function draw(){const real=games(),ex=demo,all=(ex?EXAMPLE:real).filter(g=>!g.pay);
  drawAccounts(ex?[...EXAMPLE,...exPays]:real,ex);
  const list=PC.groups(),g=list.find(x=>x.c===cur);
  $('group').innerHTML='<option value="">Toutes mes parties (ce téléphone)</option>'+list.map(x=>'<option value="'+x.c+'">Groupe : '+esc(x.n)+'</option>').join('');$('group').value=g?cur:'';
@@ -64,7 +64,7 @@ function draw(){const real=games(),ex=demo||(!cur&&!real.length),all=(ex?EXAMPLE
  $('season').innerHTML=years.map(y=>'<option value="'+y+'">Saison '+y+'</option>').join('')+'<option value="all">Depuis toujours</option>';
  if([...$('season').options].some(o=>o.value===prev))$('season').value=prev;
  const s=$('season').value,G=all.filter(g=>s==='all'||new Date(g.id).getFullYear()===+s);
- $('ex').hidden=!ex;$('demo').hidden=!cur&&!real.length;$('demo').textContent=demo?'Revenir à nos parties':'Voir un exemple';
+ $('ex').hidden=!ex;$('demo').textContent=demo?'Revenir à nos parties':'Voir un exemple';
  const t={},duel={};let best=null;
  const who=n=>t[n]||(t[n]={s:0,g:0,w:0,c:0}),paid=G.some(g=>g.pv);
  G.forEach(g=>{const top=Math.max(...g.p.map(p=>p.s));g.p.forEach(p=>{const x=who(p.n);x.s+=p.s;x.c+=p.s*(g.pv||0);x.g++;if(p.s===top&&top>0)x.w++});
