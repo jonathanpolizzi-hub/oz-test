@@ -44,6 +44,8 @@ button{font-weight:700}button:disabled{opacity:.4}.blue{background:#007aff;color
 <div style="display:flex;gap:6px"><select id="fm"><option value="1">Fantasy standard</option><option value="2">Fantasy plus</option><option value="0">Sans Fantasy</option></select><button id="q" style="width:48px;flex:none">?</button></div>
 <select id="rs"><option value="1">Rester en Fantasy : oui</option><option value="0">Rester en Fantasy : non</option></select>
 <select id="bo"><option value="1">Bonus des combinaisons : oui</option><option value="0">Bonus des combinaisons : non</option></select>
+<select id="pv"></select>
+<input id="pvx" type="number" inputmode="decimal" step="0.01" min="0.01" placeholder="Valeur d’un point en € (ex. 0,30)" hidden>
 <p id="help" hidden style="font-size:14px;text-align:left;margin:0 6px 10px"><b>Entrée en Fantasy :</b> paire de Dames ou mieux en haut, sans sauter.<br><b>Standard :</b> toujours 14 cartes.<br><b>Plus :</b> Dames 14, Rois 15, As 16, brelan 17.<br><b>Rester :</b> une seule fois, avec un carré ou mieux en bas, ou un full ou mieux au milieu. Toujours 14 cartes.</p>
 <button class="blue" id="start">Distribuer</button>
 <button id="invite">👥 Inviter des amis</button>
@@ -153,7 +155,7 @@ function finish(){G.done=true;G.cur=null;const J=G.P.map(p=>judge(p.board));if(G
  G.P.forEach((p,i)=>{p.score+=pts[i];p.f=fantasy(J[i],p.f,G.mode,G.rs);p.hand=[]});
  G.res={lines,rows:G.P.map((p,i)=>({n:p.name,pts:pts[i],foul:J[i].foul,roy:J[i].roy,fan:p.f?p.f.n:0}))};
  publish()}
-function viewOf(i){const me=G.P[i];return{t:'game',me:i,id:G.id,round:G.rounds,done:G.done,res:G.res,cur:G.cur,need:needOf(me,i),nb:G.nb,hand:me.sub?[]:me.hand,
+function viewOf(i){const me=G.P[i];return{t:'game',me:i,id:G.id,round:G.rounds,done:G.done,res:G.res,cur:G.cur,need:needOf(me,i),nb:G.nb,pv:G.pv,hand:me.sub?[]:me.hand,
  wait:G.P.filter(p=>p.f&&!p.sub).map(p=>p.name),
  P:G.P.map((p,j)=>{let b=j===i&&p.pending?p.pending:p.board;
   if(j!==i&&!G.done&&(p.f||me.f))b=(p.f?[[],[],[]]:b).map((r,k)=>p.f?Array(CAP[k]).fill(-1):r.map(()=>-1));
@@ -163,7 +165,7 @@ function viewOf(i){const me=G.P[i];return{t:'game',me:i,id:G.id,round:G.rounds,d
 function rowsHTML(p,mine){return [0,1,2].map(k=>{const cs=p.board[k],add=mine?put.filter(x=>x.k===k).map(x=>x.c):[];
  const h=cs.map(c=>c<0?'<div class="c back"></div>':face(c)).join('')+add.map(c=>face(c,'new drag')).join('')+'<div class="c empty"></div>'.repeat(Math.max(0,CAP[k]-cs.length-add.length));
  return '<div class="row'+(mine&&sel!=null&&cs.length+add.length<CAP[k]?' can':'')+'" data-k="'+k+'">'+h+'</div>'}).join('')}
-const title=(p,on)=>'<div class="who"><span>'+(on?'▶ ':'')+clean(p.name)+(p.fan?' ✨'+p.fan:'')+'</span><span>'+sign(p.score).replace(/^0$/,'0')+' pts</span></div>';
+const title=(p,on)=>'<div class="who"><span>'+(on?'▶ ':'')+clean(p.name)+(p.fan?' ✨'+p.fan:'')+'</span><span>'+sign(p.score)+' pts'+(V.pv?' · '+PC.money(p.score*V.pv):'')+'</span></div>';
 const left=()=>V.hand.filter(c=>!put.some(x=>x.c===c));
 function setView(v){V=v;const key=v.id+':'+v.round+':'+v.hand.join();if(key!==vkey){vkey=key;put=[];sel=null}
  show([...HOME,'lobby','join'],false);$('table').hidden=false;if(v.done)remember();render()}
@@ -175,7 +177,7 @@ function render(){const me=V.P[V.me];
  $('msg').textContent=V.done?'Fin de la donne':!n?(V.cur!=null&&V.cur!==V.me?'Au tour de '+clean(V.P[V.cur].name)+'…':'En attente de '+V.wait.map(clean).join(' et ')+'…'):k<n?(me.fan?'Fantasy : pose 13 cartes ('+k+'/13)':n===5?'À toi ! Glisse tes 5 cartes ('+k+'/5)':'À toi ! 2 cartes, la 3e est jetée ('+k+'/2)'):'Tu peux valider';
  $('warn').textContent=V.done||me.fan&&!put.length?'':risk([0,1,2].map(k=>[...me.board[k].filter(c=>c>=0),...put.filter(x=>x.k===k).map(x=>x.c)]));
  $('res').hidden=!V.done;$('next').hidden=!V.done||isGuest;
- if(V.done)$('res').innerHTML=V.res.rows.map(r=>'<p><b>'+clean(r.n)+' : '+sign(r.pts)+'</b>'+(r.foul?' <span class="foul">a sauté</span>':r.roy?' (combinaisons : '+r.roy+')':'')+(r.fan?' <span class="foul">✨ Fantasy '+r.fan+' cartes</span>':'')+'</p>').join('')+explain()+(isGuest?'<p style="font-size:14px">L’hôte lance la donne suivante.</p>':'')}
+ if(V.done)$('res').innerHTML=V.res.rows.map(r=>'<p><b>'+clean(r.n)+' : '+sign(r.pts)+(V.pv?' ('+PC.money(r.pts*V.pv)+')':'')+'</b>'+(r.foul?' <span class="foul">a sauté</span>':r.roy?' (combinaisons : '+r.roy+')':'')+(r.fan?' <span class="foul">✨ Fantasy '+r.fan+' cartes</span>':'')+'</p>').join('')+owe()+explain()+(isGuest?'<p style="font-size:14px">L’hôte lance la donne suivante.</p>':'')}
 const ROWS=['Haut','Milieu','Bas'];
 function risk(b){const v=b.map(r=>r.length?val(r):null);let soft='';
  for(const k of[0,1]){const u=v[k],l=v[k+1];if(!u||!l)continue;const full=b[k+1].length===CAP[k+1];
@@ -190,12 +192,14 @@ function explain(){const J=V.P.map(p=>judge(p.board));let h='<p style="margin-to
   const why=x.foul||y.foul?(x.foul&&y.foul?'les deux sautent':(x.foul?B:A)+' prend 6 points (adversaire sauté) + ses bonus'):[0,1,2].map(k=>{const c=cmp(x.v[k],y.v[k]);return ROWS[k]+' '+(c>0?A:c<0?B:'égalité')}).join(', ')+(V.nb?'':', puis la différence de bonus');
   h+='<p style="font-size:13px;text-align:left;margin:4px">'+A+' / '+B+' : <b>'+sign(s)+'</b> pour '+A+'<br>'+why+'</p>'}
  return h}
+function owe(){if(!V.pv)return '';const d=PC.debts(V.P.map(p=>({n:clean(p.name),s:p.score})),V.pv);
+ return '<p style="margin-top:8px"><b>Qui doit quoi</b> (depuis le début, 1 pt = '+PC.euro(V.pv)+')</p>'+(d.length?d.map(x=>'<p>'+x.from+' → '+x.to+' : <b>'+PC.euro(x.c)+'</b></p>').join(''):'<p>Personne ne doit rien.</p>')}
 const duelV=(x,y)=>V.nb?duel({...x,roy:0},{...y,roy:0}):duel(x,y);
 // garde la manche dans le classement de la bande
 function remember(){const J=V.P.map(p=>judge(p.board)),d=[];let best=null;
  for(let a=0;a<J.length;a++)for(let b=a+1;b<J.length;b++)d.push([clean(V.P[a].name),clean(V.P[b].name),duelV(J[a],J[b])]);
  J.forEach((j,i)=>{if(!j.foul)j.v.forEach((v,k)=>{const pts=bonus(v,k);if(pts&&(!best||pts>best.pts))best={n:clean(V.P[i].name),pts,t:PC.label(v[0],v[1])+' ('+ROWS[k].toLowerCase()+')'}})});
- PC.record(V.id,online?'en ligne':'test',V.P.map(p=>({n:clean(p.name),s:p.score})),V.round,{d,best})}
+ PC.record(V.id,online?'en ligne':'test',V.P.map(p=>({n:clean(p.name),s:p.score})),V.round,{d,best},V.pv)}
 $('ok').onclick=()=>{const cards=put.slice();if(!online)return submit(0,cards);$('ok').disabled=true;$('msg').textContent='Envoi…';act('put',{round:V.round,put:cards}).then(d=>{if(d.error||!d.changed){if(online&&V)render()}})};
 $('hand').onclick=e=>{const c=e.target.closest('.c');if(!c)return;const v=+c.dataset.c;sel=sel===v?null:v;render()};
 const room=(k,c)=>V.P[V.me].board[k].length+put.filter(x=>x.k===k&&x.c!==c).length<CAP[k];
@@ -241,13 +245,13 @@ function drawLobby(v){show([...HOME,'table','join'],false);$('lobby').hidden=fal
  if($('qr').dataset.c!==T.code){$('qr').dataset.c=T.code;$('qr').innerHTML='';if(window.QRCode)new QRCode($('qr'),{text:link,width:170,height:170});$('copy').textContent='Copier le lien'}
  $('tcode').textContent=T.code;$('wa').href='https://wa.me/?text='+encodeURIComponent('Viens jouer au poker chinois : '+link);
  $('copy').onclick=()=>navigator.clipboard?.writeText(link).then(()=>$('copy').textContent='Lien copié ✅');
- $('plist').innerHTML=v.names.map((n,i)=>'<p><b>'+clean(n)+'</b>'+(v.bots[i]?' (bot)':' ✅')+'</p>').join('');
+ $('plist').innerHTML=v.names.map((n,i)=>'<p><b>'+clean(n)+'</b>'+(v.bots[i]?' (bot)':' ✅')+'</p>').join('')+(v.pv?'<p class="foul">1 point = '+PC.euro(v.pv)+'</p>':'');
  $('go').hidden=!v.host;$('go').disabled=v.names.length<2;$('addbot').hidden=!v.host||v.names.length>=3;$('lwait').hidden=v.host}
 async function enter(a,extra){const d=await api(a,extra).catch(()=>({error:'net'}));
  if(d.error){T=null;return d.error}
  T={code:d.code||T.code,id:d.id,key:d.key};store('pcj-me-'+T.code,T);listen();apply(d);return null}
 $('invite').onclick=async()=>{const name=clean($('n0').value)||'Hôte';store('pcj-n0',$('n0').value);$('invite').disabled=true;T=null;
- if(await enter('create',{name,mode:+$('fm').value,rs:+$('rs').value,nb:$('bo').value==='0'}))alert('Serveur injoignable, réessaie dans un instant.');$('invite').disabled=false};
+ if(await enter('create',{name,mode:+$('fm').value,rs:+$('rs').value,nb:$('bo').value==='0',pv:pvRead()}))alert('Serveur injoignable, réessaie dans un instant.');$('invite').disabled=false};
 $('addbot').onclick=()=>act('addbot');$('go').onclick=()=>act('start');
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&online)act('get')});
 
@@ -264,12 +268,13 @@ $('flist').onclick=e=>{const b=e.target.closest('button');if(!b)return;const {f,
 ['n1','n2','nb'].forEach(i=>$(i).addEventListener('input',drawFriends));
 $('hbtn').onclick=()=>location.href='classement.html';
 $('cbtn').onclick=()=>location.href='compteur.html';
-const R0=PC.rules();$('fm').value=R0.fm;$('rs').value=R0.rs;$('bo').value=R0.bo;
-['fm','rs','bo'].forEach(i=>$(i).onchange=()=>PC.put('pcj-rules',{fm:+$('fm').value,rs:+$('rs').value,bo:+$('bo').value}));
+const R0=PC.rules();const saveRules=()=>PC.put('pcj-rules',{fm:+$('fm').value,rs:+$('rs').value,bo:+$('bo').value,pv:pvRead()});
+const pvRead=PC.valueSelect($('pv'),$('pvx'),R0.pv,()=>saveRules());$('fm').value=R0.fm;$('rs').value=R0.rs;$('bo').value=R0.bo;
+['fm','rs','bo'].forEach(i=>$(i).onchange=saveRules);
 ['n0','n1','n2'].forEach(i=>{try{$(i).value=localStorage.getItem('pcj-'+i)||''}catch(e){}});
 $('q').onclick=()=>$('help').hidden=!$('help').hidden;
 $('start').onclick=()=>{online=false;isGuest=false;const names=['Toi','Léa','Max'].map((d,i)=>{const v=clean($('n'+i).value);try{localStorage.setItem('pcj-n'+i,v)}catch(e){}return v||d});
- G={id:Date.now(),rounds:0,mode:+$('fm').value,rs:+$('rs').value,nb:$('bo').value==='0',P:Array.from({length:+$('nb').value+1},(_,i)=>({id:i?null:'host',name:names[i],bot:i>0,score:0,f:null}))};newRound()};
+ G={id:Date.now(),rounds:0,mode:+$('fm').value,rs:+$('rs').value,nb:$('bo').value==='0',pv:pvRead(),P:Array.from({length:+$('nb').value+1},(_,i)=>({id:i?null:'host',name:names[i],bot:i>0,score:0,f:null}))};newRound()};
 $('next').onclick=()=>{if(online)act('next');else newRound();scrollTo(0,0)};
 async function home(){if(online){const host=!isGuest,code=T.code;if(host){const r=await api('end').catch(()=>null);if(r)ping?.send({type:'broadcast',event:'ping',payload:{}})}store('pcj-live',null);if(!host)store('pcj-me-'+code,null);setTimeout(()=>location.href=location.pathname,250);return}
  G=V=null;show(['table','lobby','join'],false);show(HOME,true);drawFriends();scrollTo(0,0)}

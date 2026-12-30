@@ -23,11 +23,14 @@ button{width:100%;border:0;border-radius:999px;padding:14px;font-size:16px;font-
  <select id="fm"><option value="2">Fantasy : Dames 14, Rois 15, As 16</option><option value="1">Fantasy : toujours 14 cartes</option><option value="0">Sans Fantasy</option></select>
  <select id="rs"><option value="1">Rester en Fantasy : oui</option><option value="0">Rester en Fantasy : non</option></select>
  <select id="bo"><option value="1">Bonus des combinaisons : oui</option><option value="0">Bonus des combinaisons : non</option></select>
+ <select id="pv"></select>
+<input id="pvx" type="number" inputmode="decimal" step="0.01" min="0.01" placeholder="Valeur d’un point en € (ex. 0,30)" hidden>
  <button class="blue" id="start">Commencer</button><button id="demo">Essayer avec des joueurs fictifs</button></div>
  <div class="card"><h2>Parties terminées</h2><div id="hist" class="sm"></div></div>
 </section>
 <section id="game" hidden>
  <div class="tot" id="tot"></div>
+ <div class="card" id="owe" hidden></div>
  <p id="round" style="text-align:center;font-weight:600;margin-bottom:8px"></p>
  <select id="rest" hidden></select>
  <div id="fan"></div><div id="hands"></div><div id="ties"></div>
@@ -48,17 +51,18 @@ let G=get('pc-game',null),H={},tie={};
 const opts=(a,ids,sel)=>ids.map(i=>'<option value="'+i+'"'+(i===sel?' selected':'')+'>'+a[i]+'</option>').join('');
 function names(){const n=+$('nb').value,old=[...$('names').children].map(x=>x.value);$('names').innerHTML=Array.from({length:n},(_,i)=>'<input maxlength="14" placeholder="Prénom du joueur '+(i+1)+'" value="'+esc(old[i]||'')+'">').join('');$('alt').hidden=n!==4}
 $('nb').onchange=names;
-function begin(p){G={p,alt:p.length===4&&$('alt').value==='1',roy:false,fm:+$('fm').value,rs:+$('rs').value,nb:$('bo').value==='0',gid:Date.now(),fant:{},fhist:[],rounds:[],demo:false};save();draw()}
+function begin(p){G={p,alt:p.length===4&&$('alt').value==='1',roy:false,fm:+$('fm').value,rs:+$('rs').value,nb:$('bo').value==='0',pv:pvRead(),gid:Date.now(),fant:{},fhist:[],rounds:[],demo:false};save();draw()}
 $('start').onclick=()=>begin([...$('names').children].map((x,i)=>x.value.trim()||'Joueur '+(i+1)));
-$('demo').onclick=()=>{$('nb').value='3';names();begin(['Léa','Max','Zoé']);G.demo=true;save();example()};
+$('demo').onclick=()=>{$('nb').value='3';names();begin(['Léa','Max','Zoé']);G.demo=true;G.pv=G.pv||20;save();example()};
 const save=()=>put('pc-game',G);
-const share=data=>{if(!G.demo&&G.gid){const t=totals();PC.record(G.gid,'vraies cartes',G.p.map((n,i)=>({n,s:t[i]})),G.rounds.length,data)}};
+const share=data=>{if(!G.demo&&G.gid){const t=totals();PC.record(G.gid,'vraies cartes',G.p.map((n,i)=>({n,s:t[i]})),G.rounds.length,data,G.pv)}};
 const totals=()=>G.p.map((_,i)=>G.rounds.reduce((s,r)=>s+r[i],0));
 const resting=()=>G.alt?+$('rest').value:-1;
 const active=()=>G.p.map((_,i)=>i).filter(i=>i!==resting());
 function draw(){$('setup').hidden=!!G;$('game').hidden=!G;if(!G){const h=get('pc-hist',[]);$('hist').innerHTML=h.length?h.map(x=>'<p><b>'+esc(x.d)+'</b> · '+esc(x.s)+'</p>').join(''):'Aucune pour l\'instant.';return}
  $('rest').hidden=!G.alt;if(G.alt){$('rest').innerHTML=G.p.map((n,i)=>'<option value="'+i+'"'+(i===G.rounds.length%4?' selected':'')+'>'+esc(n)+' se repose</option>').join('')}
- const t=totals();$('tot').innerHTML=G.p.map((n,i)=>'<div>'+esc(n)+'<b>'+(t[i]>0?'+':'')+t[i]+'</b></div>').join('');
+ const t=totals();$('tot').innerHTML=G.p.map((n,i)=>'<div>'+esc(n)+'<b>'+(t[i]>0?'+':'')+t[i]+'</b>'+(G.pv?PC.money(t[i]*G.pv):'')+'</div>').join('');
+ const d=PC.debts(G.p.map((n,i)=>({n,s:t[i]})),G.pv||0);$('owe').hidden=!G.pv;$('owe').innerHTML='<h2>Qui doit quoi</h2><p class="sm">1 point = '+PC.euro(G.pv||0)+'</p>'+(d.length?d.map(x=>'<p>'+esc(x.from)+' → '+esc(x.to)+' : <b>'+PC.euro(x.c)+'</b></p>').join(''):'<p>Personne ne doit rien.</p>');
  $('round').textContent='Manche '+(G.rounds.length+1);$('undo').hidden=!G.rounds.length;hands()}
 function hands(){H={};tie={};const F=G.fant||{};const fl=Object.keys(F).map(i=>esc(G.p[i])+' : '+F[i].n+' cartes');$('fan').innerHTML=fl.length?'<div class="card" style="background:#fff4d6"><b>✨ Fantasy à la prochaine donne</b><br>'+fl.join('<br>')+'</div>':'';$('hands').innerHTML=active().map(p=>'<div class="card"><h2>'+esc(G.p[p])+((G.fant||{})[p]?' ✨ '+G.fant[p].n+' cartes':'')+'</h2>'+ROW.map((r,k)=>'<div class="row"><label>'+r+'</label><select id="c'+p+'_'+k+'"><option value="">Choisir…</option>'+opts(COMB,k?[0,1,2,3,4,5,6,7,8]:[0,1,3])+'</select><select id="v'+p+'_'+k+'"><option value="">—</option>'+opts(VAL,[12,11,10,9,8,7,6,5,4,3,2,1,0])+'</select></div>').join('')+'<p class="warn" id="f'+p+'" hidden>Main mal rangée</p></div>').join('');
  $('hands').querySelectorAll('select').forEach(s=>s.onchange=calc);calc()}
@@ -93,7 +97,8 @@ $('undo').onclick=()=>{G.rounds.pop();G.fant=(G.fhist||[]).pop()||{};save();shar
 let armed=0;
 $('end').onclick=()=>{if(!armed){armed=1;$('end').textContent='Toucher encore pour terminer';setTimeout(()=>{armed=0;$('end').textContent='Terminer la partie'},3000);return}
  armed=0;$('end').textContent='Terminer la partie';if(G.rounds.length&&!G.demo){const t=totals(),h=get('pc-hist',[]);h.unshift({d:new Date().toLocaleDateString('fr-FR'),s:G.p.map((n,i)=>n+' '+(t[i]>0?'+':'')+t[i]).join(', ')});put('pc-hist',h.slice(0,30))}G=null;put('pc-game',null);draw()};
-const R0=PC.rules();$('fm').value=R0.fm;$('rs').value=R0.rs;$('bo').value=R0.bo;
-['fm','rs','bo'].forEach(i=>$(i).onchange=()=>PC.put('pcj-rules',{fm:+$('fm').value,rs:+$('rs').value,bo:+$('bo').value}));
+const R0=PC.rules();const saveRules=()=>PC.put('pcj-rules',{fm:+$('fm').value,rs:+$('rs').value,bo:+$('bo').value,pv:pvRead()});
+const pvRead=PC.valueSelect($('pv'),$('pvx'),R0.pv,()=>saveRules());$('fm').value=R0.fm;$('rs').value=R0.rs;$('bo').value=R0.bo;
+['fm','rs','bo'].forEach(i=>$(i).onchange=saveRules);
 names();draw();
 </script></body></html>

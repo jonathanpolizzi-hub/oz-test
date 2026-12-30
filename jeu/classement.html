@@ -24,8 +24,8 @@ select,button,.wa{width:100%;font:inherit;font-size:16px;font-weight:700;border:
 const $=i=>document.getElementById(i),esc=x=>String(x).replace(/[<>&"]/g,c=>'&#'+c.charCodeAt(0)+';'),sign=n=>(n>0?'+':'')+n;
 const day=(m,d)=>new Date(2026,m,d,21).getTime();
 const EXAMPLE=[
- {id:day(11,27),src:'vraies cartes',r:6,p:[{n:'Toi',s:14},{n:'Léa',s:-5},{n:'Max',s:-9}],rd:{1:{d:[['Toi','Léa',9],['Toi','Max',5],['Léa','Max',4]],best:{n:'Toi',pts:10,t:'carré de 9 (bas)'}}}},
- {id:day(11,19),src:'en ligne',r:4,p:[{n:'Toi',s:-7},{n:'Léa',s:12},{n:'Max',s:-5}],rd:{1:{d:[['Toi','Léa',-11],['Toi','Max',4],['Léa','Max',1]],best:{n:'Léa',pts:15,t:'quinte flush (bas)'}}}},
+ {id:day(11,27),src:'vraies cartes',pv:20,r:6,p:[{n:'Toi',s:14},{n:'Léa',s:-5},{n:'Max',s:-9}],rd:{1:{d:[['Toi','Léa',9],['Toi','Max',5],['Léa','Max',4]],best:{n:'Toi',pts:10,t:'carré de 9 (bas)'}}}},
+ {id:day(11,19),src:'en ligne',pv:50,r:4,p:[{n:'Toi',s:-7},{n:'Léa',s:12},{n:'Max',s:-5}],rd:{1:{d:[['Toi','Léa',-11],['Toi','Max',4],['Léa','Max',1]],best:{n:'Léa',pts:15,t:'quinte flush (bas)'}}}},
  {id:day(10,14),src:'vraies cartes',r:8,p:[{n:'Toi',s:-3},{n:'Léa',s:-8},{n:'Max',s:11}],rd:{1:{d:[['Toi','Léa',3],['Toi','Max',-6],['Léa','Max',-5]],best:{n:'Max',pts:7,t:'paire de Dames (haut)'}}}}];
 let demo=false;
 const games=()=>PC.get('pcj-games',[]).filter(g=>g.src!=='test');
@@ -36,18 +36,18 @@ function draw(){const real=games(),ex=demo||!real.length,all=ex?EXAMPLE:real;
  const s=$('season').value,G=all.filter(g=>s==='all'||new Date(g.id).getFullYear()===+s);
  $('ex').hidden=!ex;$('demo').hidden=!real.length;$('demo').textContent=demo?'Revenir à nos parties':'Voir un exemple';
  const t={},duel={};let best=null;
- const who=n=>t[n]||(t[n]={s:0,g:0,w:0});
- G.forEach(g=>{const top=Math.max(...g.p.map(p=>p.s));g.p.forEach(p=>{const x=who(p.n);x.s+=p.s;x.g++;if(p.s===top&&top>0)x.w++});
+ const who=n=>t[n]||(t[n]={s:0,g:0,w:0,c:0}),paid=G.some(g=>g.pv);
+ G.forEach(g=>{const top=Math.max(...g.p.map(p=>p.s));g.p.forEach(p=>{const x=who(p.n);x.s+=p.s;x.c+=p.s*(g.pv||0);x.g++;if(p.s===top&&top>0)x.w++});
   Object.values(g.rd||{}).forEach(r=>{r.d.forEach(([a,b,v])=>{(duel[a]||(duel[a]={}))[b]=((duel[a]||{})[b]||0)+v;(duel[b]||(duel[b]={}))[a]=((duel[b]||{})[a]||0)-v});
    if(r.best&&(!best||r.best.pts>best.pts))best={...r.best,id:g.id}})});
  const rank=Object.entries(t).sort((a,b)=>b[1].s-a[1].s);
  const foe=n=>{const e=Object.entries(duel[n]||{}).sort((a,b)=>a[1]-b[1])[0];return e&&e[1]<0?'Bête noire : '+esc(e[0])+' ('+e[1]+')':'Aucune bête noire'};
  const date=id=>new Date(id).toLocaleDateString('fr-FR',{day:'numeric',month:'short'});
  $('out').innerHTML=!G.length?'<div class="p">Aucune partie cette saison.</div>':
-  '<div class="p">'+rank.map(([n,x],i)=>'<div class="l"><span class="m">'+(['🥇','🥈','🥉'][i]||i+1)+'</span><div><b>'+esc(n)+'</b>'+x.w+' victoire(s) sur '+x.g+' · '+foe(n)+'</div><b>'+sign(x.s)+'</b></div>').join('')+'</div>'+
+  '<div class="p">'+rank.map(([n,x],i)=>'<div class="l"><span class="m">'+(['🥇','🥈','🥉'][i]||i+1)+'</span><div><b>'+esc(n)+'</b>'+x.w+' victoire(s) sur '+x.g+' · '+foe(n)+'</div><b>'+sign(x.s)+(paid?'<small style="display:block;font-size:13px;text-align:right;color:#ffd60a">'+PC.money(x.c)+'</small>':'')+'</b></div>').join('')+'</div>'+
   (best?'<div class="p"><h2>💥 Plus gros coup</h2><p><b>'+esc(best.n)+'</b> : '+esc(best.t)+', +'+best.pts+' · '+date(best.id)+'</p></div>':'')+
-  '<div class="p"><h2>Dernières parties</h2>'+G.slice(0,10).map(g=>'<p>'+date(g.id)+' · '+esc(g.src||'')+' · '+g.p.map(p=>esc(p.n)+' '+sign(p.s)).join(', ')+'</p>').join('')+'</div>';
- const text='🏆 Poker chinois'+(ex?' (exemple)':'')+', '+(s==='all'?'depuis toujours':'saison '+s)+'\n'+rank.map(([n,x],i)=>(i+1)+'. '+n+' '+sign(x.s)+' pts').join('\n')+(best?'\n💥 Plus gros coup : '+best.n+', '+best.t:'');
+  '<div class="p"><h2>Dernières parties</h2>'+G.slice(0,10).map(g=>'<p>'+date(g.id)+' · '+esc(g.src||'')+' · '+g.p.map(p=>esc(p.n)+' '+sign(p.s)).join(', ')+(g.pv?'<br><span style="color:#ffd60a">1 pt = '+PC.euro(g.pv)+PC.debts(g.p,g.pv).map(d=>' · '+esc(d.from)+' → '+esc(d.to)+' '+PC.euro(d.c)).join('')+'</span>':'')+'</p>').join('')+'</div>';
+ const text='🏆 Poker chinois'+(ex?' (exemple)':'')+', '+(s==='all'?'depuis toujours':'saison '+s)+'\n'+rank.map(([n,x],i)=>(i+1)+'. '+n+' '+sign(x.s)+' pts'+(paid?' ('+PC.money(x.c)+')':'')).join('\n')+(best?'\n💥 Plus gros coup : '+best.n+', '+best.t:'');
  $('wa').href='https://wa.me/?text='+encodeURIComponent(text)}
 $('season').onchange=draw;$('demo').onclick=()=>{demo=!demo;draw()};
 addEventListener('pageshow',draw);
