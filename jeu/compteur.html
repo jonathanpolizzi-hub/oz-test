@@ -8,7 +8,7 @@ h2{font-size:19px;margin-bottom:8px}
 .card{background:#fff;border-radius:20px;padding:14px;margin-bottom:12px;box-shadow:0 4px 18px #0000000d}
 input,select{width:100%;font-size:16px;font-family:inherit;padding:11px;border:1px solid #d2d2d7;border-radius:12px;background:#fff;color:#1d1d1f;margin-bottom:8px}
 button{width:100%;border:0;border-radius:999px;padding:14px;font-size:16px;font-weight:600;font-family:inherit;background:#e8e8ed;color:#1d1d1f;margin-bottom:8px}
-.blue{background:#007aff;color:#fff}.link{background:none;color:#007aff;padding:8px}
+.blue{background:#d9b45b;color:#1a1305}.link{background:none;color:#8a6a1f;padding:8px}
 .row{display:grid;grid-template-columns:54px 1fr 98px;gap:6px;align-items:center}.row label{font-size:14px;color:#6e6e73;margin-bottom:8px}
 .tot{display:flex;gap:8px;margin-bottom:12px}.tot div{flex:1;background:#1d1d1f;color:#fff;border-radius:18px;padding:10px 4px;text-align:center;font-size:13px}.tot b{display:block;font-size:30px}
 .warn{color:#d70015;font-weight:600;font-size:14px}.sm{font-size:14px;color:#6e6e73;line-height:1.5}
@@ -21,7 +21,6 @@ button{width:100%;border:0;border-radius:999px;padding:14px;font-size:16px;font-
  <select id="alt" hidden><option value="1">4 joueurs : un se repose à tour de rôle</option><option value="0">4 joueurs : tous jouent ensemble</option></select>
  <select id="fm"><option value="2">Fantasy : Dames 14, Rois 15, As 16</option><option value="1">Fantasy : toujours 14 cartes</option><option value="0">Sans Fantasy</option></select>
  <select id="rs"><option value="1">Rester en Fantasy : oui</option><option value="0">Rester en Fantasy : non</option></select>
- <select id="bo"><option value="1">Bonus des combinaisons : oui</option><option value="0">Bonus des combinaisons : non</option></select>
  <select id="pv"></select>
 <input id="pvx" type="number" inputmode="decimal" step="0.01" min="0.01" placeholder="Valeur d’un point en € (ex. 0,30)" hidden>
  <select id="grp"></select>
@@ -52,7 +51,7 @@ let G=get('pc-game',null),H={},tie={};
 const opts=(a,ids,sel)=>ids.map(i=>'<option value="'+i+'"'+(i===sel?' selected':'')+'>'+a[i]+'</option>').join('');
 function names(){const n=+$('nb').value,old=[...$('names').children].map(x=>x.value);$('names').innerHTML=Array.from({length:n},(_,i)=>'<input maxlength="14" placeholder="Prénom du joueur '+(i+1)+'" value="'+esc(old[i]||'')+'">').join('');$('alt').hidden=n!==4}
 $('nb').onchange=names;
-function begin(p){G={p,alt:p.length===4&&$('alt').value==='1',roy:false,fm:+$('fm').value,rs:+$('rs').value,nb:$('bo').value==='0',pv:pvRead(),gid:Date.now(),gr:PC.code($('grp').value),fant:{},fhist:[],rounds:[],demo:false};save();draw()}
+function begin(p){G={p,alt:p.length===4&&$('alt').value==='1',roy:false,fm:+$('fm').value,rs:+$('rs').value,nb:false,pv:pvRead(),gid:Date.now(),gr:PC.code($('grp').value),fant:{},fhist:[],rounds:[],demo:false};save();draw()}
 $('start').onclick=()=>begin([...$('names').children].map((x,i)=>x.value.trim()||'Joueur '+(i+1)));
 $('demo').onclick=()=>{$('nb').value='3';names();begin(['Léa','Max','Zoé']);G.demo=true;G.gr='';G.pv=G.pv||20;save();example()};
 const save=()=>put('pc-game',G);
@@ -98,9 +97,9 @@ $('undo').onclick=()=>{G.rounds.pop();G.fant=(G.fhist||[]).pop()||{};save();shar
 let armed=0;
 $('end').onclick=()=>{if(!armed){armed=1;$('end').textContent='Toucher encore pour terminer';setTimeout(()=>{armed=0;$('end').textContent='Terminer la partie'},3000);return}
  armed=0;$('end').textContent='Terminer la partie';if(G.rounds.length&&!G.demo){const t=totals(),h=get('pc-hist',[]);h.unshift({d:new Date().toLocaleDateString('fr-FR'),s:G.p.map((n,i)=>n+' '+(t[i]>0?'+':'')+t[i]).join(', ')});put('pc-hist',h.slice(0,30))}G=null;put('pc-game',null);draw()};
-const R0=PC.rules();const saveRules=()=>PC.put('pcj-rules',{fm:+$('fm').value,rs:+$('rs').value,bo:+$('bo').value,pv:pvRead()});
-const pvRead=PC.valueSelect($('pv'),$('pvx'),R0.pv,()=>saveRules());$('fm').value=R0.fm;$('rs').value=R0.rs;$('bo').value=R0.bo;
-['fm','rs','bo'].forEach(i=>$(i).onchange=saveRules);
+const R0=PC.rules();const saveRules=()=>PC.put('pcj-rules',{fm:+$('fm').value,rs:+$('rs').value,pv:pvRead()});
+const pvRead=PC.valueSelect($('pv'),$('pvx'),R0.pv,()=>saveRules());$('fm').value=R0.fm;$('rs').value=R0.rs;
+['fm','rs'].forEach(i=>$(i).onchange=saveRules);
 PC.groupSelect($('grp'));addEventListener('pageshow',()=>PC.groupSelect($('grp')));
 names();draw();
 </script></body></html>

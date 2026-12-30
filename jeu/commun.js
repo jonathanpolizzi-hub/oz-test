@@ -4,7 +4,7 @@ const PC=(()=>{
  const N=['2','3','4','5','6','7','8','9','10','Valet','Dame','Roi','As'],PL=['2','3','4','5','6','7','8','9','10','Valets','Dames','Rois','As'];
  const de=r=>(r===12?'d’':'de ')+PL[r];
  const label=(c,h)=>[()=>'carte haute '+N[h],()=>'paire '+de(h),()=>'double paire',()=>'brelan '+de(h),()=>'suite',()=>'couleur',()=>'full',()=>'carré '+de(h),()=>h===12?'quinte flush royale':'quinte flush'][c]();
- const rules=()=>({fm:2,rs:1,bo:1,pv:0,...get('pcj-rules',{})});
+ const rules=()=>({fm:2,rs:1,pv:0,...get('pcj-rules',{})});
  // valeur du point en centimes (0 = on joue pour les points)
  const euro=c=>(c/100).toFixed(2).replace('.',',')+' €',money=c=>(c>0?'+':'')+euro(c);
  function valueSelect(sel,free,value,change){const V=[0,5,10,20,50,100,200];
