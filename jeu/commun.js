@@ -18,7 +18,12 @@ const PC=(()=>{
  // une manche : d = [[joueurA, joueurB, points de A]], best = plus grosse main
  function record(id,src,players,round,data,pv){const all=get('pcj-games',[]),old=all.find(g=>g.id===id),rd={...(old?.rd||{})};
   if(data)rd[round]=data;for(const k in rd)if(+k>round)delete rd[k];
-  const g={id,src,r:round,p:players,rd,pv:pv||0},rest=all.filter(x=>x.id!==id);if(round>0)rest.unshift(g);rest.sort((a,b)=>b.id-a.id);put('pcj-games',rest.slice(0,200));return g}
+  const g={id,src,r:round,p:players,rd,pv:pv||0},rest=all.filter(x=>x.id!==id);if(round>0)rest.unshift(g);rest.sort((a,b)=>b.id-a.id);put('pcj-games',rest.slice(0,1000));return g}
+ // soldes en centimes : gains des parties, corrigés des remboursements notés
+ function balances(list){const t={};list.forEach(g=>{if(g.pay){t[g.pay.from]=(t[g.pay.from]||0)+g.pay.c;t[g.pay.to]=(t[g.pay.to]||0)-g.pay.c}else if(g.pv)g.p.forEach(p=>t[p.n]=(t[p.n]||0)+p.s*g.pv)});
+  return Object.entries(t).map(([n,s])=>({n,s}))}
+ // enregistre (ou annule avec r:0) un remboursement sur ce téléphone
+ function savePay(x){const l=get('pcj-games',[]).filter(g=>g.id!==x.id);if(x.r)l.push(x);l.sort((a,b)=>b.id-a.id);put('pcj-games',l.slice(0,1000))}
  // groupes : gardés sur le serveur, le code dans le lien sert de clé
  const URL_SB='https://pypvwsoujoyjclnguphb.supabase.co',KEY='sb_publishable_A2gwINuR6XH0xa4kwJJt8w_Lu6JNIXw',FN=URL_SB+'/functions/v1/poker';
  const call=body=>fetch(FN,{method:'POST',headers:{'content-type':'application/json',apikey:KEY},body:JSON.stringify(body)}).then(r=>r.json()).catch(()=>({error:'net'}));
@@ -29,5 +34,5 @@ const PC=(()=>{
  function groupSelect(sel){const l=groups(),cur=get('pcj-group','');
   sel.innerHTML='<option value="">Sans groupe</option>'+l.map(g=>'<option value="'+g.c+'">Groupe : '+text(g.n)+'</option>').join('')+'<option value="+">Créer ou rejoindre un groupe…</option>';
   sel.value=l.some(g=>g.c===cur)?cur:'';sel.onchange=()=>{if(sel.value==='+')location.href='classement.html#groupes';else put('pcj-group',sel.value)}}
- return{get,put,label,rules,record,euro,money,valueSelect,debts,call,text,code,groups,addGroup,leave,groupSelect}
+ return{balances,savePay,get,put,label,rules,record,euro,money,valueSelect,debts,call,text,code,groups,addGroup,leave,groupSelect}
 })();

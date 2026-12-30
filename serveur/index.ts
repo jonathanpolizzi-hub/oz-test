@@ -9,6 +9,10 @@ const gcode = (c) => String(c || "").toLowerCase().replace(/[^a-z0-9]/g, "").sli
 const int = (v) => (Number.isFinite(v) ? Math.max(-1e6, Math.min(1e6, Math.round(v))) : 0);
 // ne garde que les champs attendus d'une partie envoyée par un téléphone
 function cleanGame(g) {
+  if (g && Number.isFinite(g.id) && g.pay) {
+    const from = txt(g.pay.from, 14), to = txt(g.pay.to, 14), c = int(g.pay.c);
+    return from && to && from !== to && c > 0 ? { id: g.id, src: "paiement", r: g.r ? 1 : 0, p: [], pv: 0, rd: {}, pay: { from, to, c } } : null;
+  }
   if (!g || !Number.isFinite(g.id) || !Array.isArray(g.p) || g.p.length < 2 || g.p.length > 4) return null;
   const rd = {};
   for (const [k, v] of Object.entries(g.rd || {}).slice(0, 100)) {
@@ -30,7 +34,7 @@ async function saveInGroup(code, id, make) {
     const games = row.games.filter((x) => x.id !== id);
     if (next && next.r > 0) games.push(next);
     games.sort((a, b) => b.id - a.id);
-    const { data, error: e2 } = await groups().update({ games: games.slice(0, 200), version: row.version + 1 }).eq("code", code).eq("version", row.version).select("code");
+    const { data, error: e2 } = await groups().update({ games: games.slice(0, 1000), version: row.version + 1 }).eq("code", code).eq("version", row.version).select("code");
     if (e2) throw e2;
     if (data.length) return true;
   }
