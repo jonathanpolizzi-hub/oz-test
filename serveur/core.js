@@ -71,5 +71,12 @@ function viewOf(i){const me=G.P[i];return{t:'game',me:i,id:G.id,round:G.rounds,d
   if(j!==i&&!G.done&&(p.f||me.f))b=(p.f?[[],[],[]]:b).map((r,k)=>p.f?Array(CAP[k]).fill(-1):r.map(()=>-1));
   return{name:p.name,score:p.score,fan:p.f?p.f.n:0,board:b}})}}
 
+const HAND=(c,h)=>{const N=['2','3','4','5','6','7','8','9','10','Valet','Dame','Roi','As'],PL=['2','3','4','5','6','7','8','9','10','Valets','Dames','Rois','As'],de=(h===12?'d’':'de ')+PL[h];
+ return['carte haute '+N[h],'paire '+de,'double paire','brelan '+de,'suite','couleur','full','carré '+de,h===12?'quinte flush royale':'quinte flush'][c]};
+// résumé d'une donne terminée, pour l'historique du groupe
+function summary(){const J=G.P.map(p=>judge(p.board)),d=[];let best=null;
+ for(let a=0;a<J.length;a++)for(let b=a+1;b<J.length;b++)d.push([G.P[a].name,G.P[b].name,G.nb?duel({...J[a],roy:0},{...J[b],roy:0}):duel(J[a],J[b])]);
+ J.forEach((j,i)=>{if(!j.foul)j.v.forEach((v,k)=>{const pts=bonus(v,k);if(pts&&(!best||pts>best.pts))best={n:G.P[i].name,pts,t:HAND(v[0],v[1])+' ('+['haut','milieu','bas'][k]+')'}})});
+ return{id:G.id,r:G.rounds,p:G.P.map(p=>({n:p.name,s:p.score})),pv:G.pv||0,data:{d,best}}}
 const setG=g=>{G=g},botTurn=()=>{const p=G.P[G.cur];place(p,botAct(p));nextTurn()};
-export{setG,newRound,submit,botTurn,viewOf,newId,clean};
+export{summary,setG,newRound,submit,botTurn,viewOf,newId,clean};

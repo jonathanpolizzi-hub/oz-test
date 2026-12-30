@@ -25,6 +25,7 @@ button{width:100%;border:0;border-radius:999px;padding:14px;font-size:16px;font-
  <select id="bo"><option value="1">Bonus des combinaisons : oui</option><option value="0">Bonus des combinaisons : non</option></select>
  <select id="pv"></select>
 <input id="pvx" type="number" inputmode="decimal" step="0.01" min="0.01" placeholder="Valeur d’un point en € (ex. 0,30)" hidden>
+ <select id="grp"></select>
  <button class="blue" id="start">Commencer</button><button id="demo">Essayer avec des joueurs fictifs</button></div>
  <div class="card"><h2>Parties terminées</h2><div id="hist" class="sm"></div></div>
 </section>
@@ -51,11 +52,11 @@ let G=get('pc-game',null),H={},tie={};
 const opts=(a,ids,sel)=>ids.map(i=>'<option value="'+i+'"'+(i===sel?' selected':'')+'>'+a[i]+'</option>').join('');
 function names(){const n=+$('nb').value,old=[...$('names').children].map(x=>x.value);$('names').innerHTML=Array.from({length:n},(_,i)=>'<input maxlength="14" placeholder="Prénom du joueur '+(i+1)+'" value="'+esc(old[i]||'')+'">').join('');$('alt').hidden=n!==4}
 $('nb').onchange=names;
-function begin(p){G={p,alt:p.length===4&&$('alt').value==='1',roy:false,fm:+$('fm').value,rs:+$('rs').value,nb:$('bo').value==='0',pv:pvRead(),gid:Date.now(),fant:{},fhist:[],rounds:[],demo:false};save();draw()}
+function begin(p){G={p,alt:p.length===4&&$('alt').value==='1',roy:false,fm:+$('fm').value,rs:+$('rs').value,nb:$('bo').value==='0',pv:pvRead(),gid:Date.now(),gr:PC.code($('grp').value),fant:{},fhist:[],rounds:[],demo:false};save();draw()}
 $('start').onclick=()=>begin([...$('names').children].map((x,i)=>x.value.trim()||'Joueur '+(i+1)));
-$('demo').onclick=()=>{$('nb').value='3';names();begin(['Léa','Max','Zoé']);G.demo=true;G.pv=G.pv||20;save();example()};
+$('demo').onclick=()=>{$('nb').value='3';names();begin(['Léa','Max','Zoé']);G.demo=true;G.gr='';G.pv=G.pv||20;save();example()};
 const save=()=>put('pc-game',G);
-const share=data=>{if(!G.demo&&G.gid){const t=totals();PC.record(G.gid,'vraies cartes',G.p.map((n,i)=>({n,s:t[i]})),G.rounds.length,data,G.pv)}};
+const share=data=>{if(!G.demo&&G.gid){const t=totals();const g=PC.record(G.gid,'vraies cartes',G.p.map((n,i)=>({n,s:t[i]})),G.rounds.length,data,G.pv);if(G.gr)PC.call({a:'gput',g:G.gr,game:g})}};
 const totals=()=>G.p.map((_,i)=>G.rounds.reduce((s,r)=>s+r[i],0));
 const resting=()=>G.alt?+$('rest').value:-1;
 const active=()=>G.p.map((_,i)=>i).filter(i=>i!==resting());
@@ -100,5 +101,6 @@ $('end').onclick=()=>{if(!armed){armed=1;$('end').textContent='Toucher encore po
 const R0=PC.rules();const saveRules=()=>PC.put('pcj-rules',{fm:+$('fm').value,rs:+$('rs').value,bo:+$('bo').value,pv:pvRead()});
 const pvRead=PC.valueSelect($('pv'),$('pvx'),R0.pv,()=>saveRules());$('fm').value=R0.fm;$('rs').value=R0.rs;$('bo').value=R0.bo;
 ['fm','rs','bo'].forEach(i=>$(i).onchange=saveRules);
+PC.groupSelect($('grp'));addEventListener('pageshow',()=>PC.groupSelect($('grp')));
 names();draw();
 </script></body></html>

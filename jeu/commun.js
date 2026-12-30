@@ -18,6 +18,16 @@ const PC=(()=>{
  // une manche : d = [[joueurA, joueurB, points de A]], best = plus grosse main
  function record(id,src,players,round,data,pv){const all=get('pcj-games',[]),old=all.find(g=>g.id===id),rd={...(old?.rd||{})};
   if(data)rd[round]=data;for(const k in rd)if(+k>round)delete rd[k];
-  const g={id,src,r:round,p:players,rd,pv:pv||0},rest=all.filter(x=>x.id!==id);if(round>0)rest.unshift(g);rest.sort((a,b)=>b.id-a.id);put('pcj-games',rest.slice(0,200))}
- return{get,put,label,rules,record,euro,money,valueSelect,debts}
+  const g={id,src,r:round,p:players,rd,pv:pv||0},rest=all.filter(x=>x.id!==id);if(round>0)rest.unshift(g);rest.sort((a,b)=>b.id-a.id);put('pcj-games',rest.slice(0,200));return g}
+ // groupes : gardés sur le serveur, le code dans le lien sert de clé
+ const URL_SB='https://pypvwsoujoyjclnguphb.supabase.co',KEY='sb_publishable_A2gwINuR6XH0xa4kwJJt8w_Lu6JNIXw',FN=URL_SB+'/functions/v1/poker';
+ const call=body=>fetch(FN,{method:'POST',headers:{'content-type':'application/json',apikey:KEY},body:JSON.stringify(body)}).then(r=>r.json()).catch(()=>({error:'net'}));
+ const text=t=>String(t??'').replace(/[<>&"]/g,'').trim().slice(0,24),code=t=>String(t||'').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,12);
+ const groups=()=>get('pcj-groups',[]).filter(g=>code(g.c));
+ function addGroup(g){if(!g||!code(g.c))return;const l=groups().filter(x=>x.c!==code(g.c));l.push({c:code(g.c),n:text(g.n)||'Groupe'});l.sort((a,b)=>a.n.localeCompare(b.n));put('pcj-groups',l);if(get('pcj-group',null)===null)put('pcj-group',code(g.c))}
+ const leave=c=>{put('pcj-groups',groups().filter(g=>g.c!==c));if(get('pcj-group','')===c)put('pcj-group','')};
+ function groupSelect(sel){const l=groups(),cur=get('pcj-group','');
+  sel.innerHTML='<option value="">Sans groupe</option>'+l.map(g=>'<option value="'+g.c+'">Groupe : '+text(g.n)+'</option>').join('')+'<option value="+">Créer ou rejoindre un groupe…</option>';
+  sel.value=l.some(g=>g.c===cur)?cur:'';sel.onchange=()=>{if(sel.value==='+')location.href='classement.html#groupes';else put('pcj-group',sel.value)}}
+ return{get,put,label,rules,record,euro,money,valueSelect,debts,call,text,code,groups,addGroup,leave,groupSelect}
 })();

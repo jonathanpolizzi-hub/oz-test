@@ -40,6 +40,7 @@ button{font-weight:700}button:disabled{opacity:.4}.blue{background:#007aff;color
 <select id="nb"><option value="2">2 adversaires (bots)</option><option value="1">1 adversaire (bot)</option></select>
 <input id="n1" placeholder="Nom du bot 1 (Léa)" maxlength="12">
 <input id="n2" placeholder="Nom du bot 2 (Max)" maxlength="12">
+<select id="grp"></select>
 <p style="margin:4px 0 8px;font-weight:700">Vos règles</p>
 <div style="display:flex;gap:6px"><select id="fm"><option value="1">Fantasy standard</option><option value="2">Fantasy plus</option><option value="0">Sans Fantasy</option></select><button id="q" style="width:48px;flex:none">?</button></div>
 <select id="rs"><option value="1">Rester en Fantasy : oui</option><option value="0">Rester en Fantasy : non</option></select>
@@ -61,7 +62,7 @@ button{font-weight:700}button:disabled{opacity:.4}.blue{background:#007aff;color
 <div id="flist"></div>
 <div style="display:flex;gap:6px"><input id="fname" placeholder="Prénom" maxlength="12"><button id="fadd" style="width:110px;flex:none">Ajouter</button></div>
 </div>
-<button id="hbtn">🏆 Classement de la bande</button>
+<button id="hbtn">👥 Mes groupes et classement</button>
 <button id="cbtn">🃏 Compter les points (vraies cartes)</button>
 <div id="table" hidden>
 <div id="opp"></div>
@@ -232,7 +233,7 @@ async function act(a,extra){const code=T?.code;try{const d=await api(a,extra);if
  catch(e){$('msg').textContent='Connexion perdue, nouvel essai…';return{error:'net'}}}
 function gone(text){stop();show([...HOME,'table','lobby'],false);$('join').hidden=false;$('jform').hidden=true;$('jmsg').innerHTML=text+'<br><br><a href="'+location.pathname+'" style="color:inherit">Retour à l’accueil</a>'}
 function apply(d){if(d.error){if(d.error==='gone'||d.error==='inconnu'){store('pcj-live',null);gone('La partie est terminée.')}return}
- const v=d.view;if(d.ver<=lastVer)return;lastVer=d.ver;isGuest=!v.host;clearTimeout(tickT);
+ const v=d.view;if(v.gr)PC.addGroup(v.gr);if(d.ver<=lastVer)return;lastVer=d.ver;isGuest=!v.host;clearTimeout(tickT);
  if(v.t==='lobby')return drawLobby(v);
  setView(v);
  if(v.bot){const cur=v.cur;tickT=setTimeout(function go(){act('tick',{cur}).then(d=>{if(online&&V&&V.bot&&V.cur===cur&&!d.changed)tickT=setTimeout(go,3000)})},v.host?800:2500)}}
@@ -245,13 +246,13 @@ function drawLobby(v){show([...HOME,'table','join'],false);$('lobby').hidden=fal
  if($('qr').dataset.c!==T.code){$('qr').dataset.c=T.code;$('qr').innerHTML='';if(window.QRCode)new QRCode($('qr'),{text:link,width:170,height:170});$('copy').textContent='Copier le lien'}
  $('tcode').textContent=T.code;$('wa').href='https://wa.me/?text='+encodeURIComponent('Viens jouer au poker chinois : '+link);
  $('copy').onclick=()=>navigator.clipboard?.writeText(link).then(()=>$('copy').textContent='Lien copié ✅');
- $('plist').innerHTML=v.names.map((n,i)=>'<p><b>'+clean(n)+'</b>'+(v.bots[i]?' (bot)':' ✅')+'</p>').join('')+(v.pv?'<p class="foul">1 point = '+PC.euro(v.pv)+'</p>':'');
+ $('plist').innerHTML=v.names.map((n,i)=>'<p><b>'+clean(n)+'</b>'+(v.bots[i]?' (bot)':' ✅')+'</p>').join('')+(v.pv?'<p class="foul">1 point = '+PC.euro(v.pv)+'</p>':'')+(v.gr?'<p>👥 Groupe : <b>'+PC.text(v.gr.n)+'</b></p>':'');
  $('go').hidden=!v.host;$('go').disabled=v.names.length<2;$('addbot').hidden=!v.host||v.names.length>=3;$('lwait').hidden=v.host}
 async function enter(a,extra){const d=await api(a,extra).catch(()=>({error:'net'}));
  if(d.error){T=null;return d.error}
  T={code:d.code||T.code,id:d.id,key:d.key};store('pcj-me-'+T.code,T);listen();apply(d);return null}
 $('invite').onclick=async()=>{const name=clean($('n0').value)||'Hôte';try{localStorage.setItem('pcj-n0',$('n0').value)}catch(e){}$('invite').disabled=true;T=null;
- if(await enter('create',{name,mode:+$('fm').value,rs:+$('rs').value,nb:$('bo').value==='0',pv:pvRead()}))alert('Serveur injoignable, réessaie dans un instant.');$('invite').disabled=false};
+ if(await enter('create',{name,mode:+$('fm').value,rs:+$('rs').value,nb:$('bo').value==='0',pv:pvRead(),g:PC.code($('grp').value)}))alert('Serveur injoignable, réessaie dans un instant.');$('invite').disabled=false};
 $('addbot').onclick=()=>act('addbot');$('go').onclick=()=>act('start');
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&online)act('get')});
 
@@ -266,6 +267,7 @@ $('flist').onclick=e=>{const b=e.target.closest('button');if(!b)return;const {f,
  else{armed=null;const ids=seats(),on=ids.find(i=>$(i).value===f);if(on)$(on).value='';else $(ids.find(i=>!$(i).value)||ids[ids.length-1]).value=f}
  drawFriends()};
 ['n1','n2','nb'].forEach(i=>$(i).addEventListener('input',drawFriends));
+PC.groupSelect($('grp'));addEventListener('pageshow',()=>PC.groupSelect($('grp')));
 $('hbtn').onclick=()=>location.href='classement.html';
 $('cbtn').onclick=()=>location.href='compteur.html';
 const R0=PC.rules();const saveRules=()=>PC.put('pcj-rules',{fm:+$('fm').value,rs:+$('rs').value,bo:+$('bo').value,pv:pvRead()});

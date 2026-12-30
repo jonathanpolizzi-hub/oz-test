@@ -3,13 +3,46 @@ import * as E from "./core.js";
 import { createClient } from "npm:@supabase/supabase-js@2";
 const db = createClient(Deno.env.get("SUPABASE_URL"), Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"));
 const tables = () => db.from("poker_tables");
+const groups = () => db.from("poker_groups");
+const txt = (t, n) => String(t ?? "").replace(/[<>&"]/g, "").trim().slice(0, n);
+const gcode = (c) => String(c || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 12);
+const int = (v) => (Number.isFinite(v) ? Math.max(-1e6, Math.min(1e6, Math.round(v))) : 0);
+// ne garde que les champs attendus d'une partie envoyée par un téléphone
+function cleanGame(g) {
+  if (!g || !Number.isFinite(g.id) || !Array.isArray(g.p) || g.p.length < 2 || g.p.length > 4) return null;
+  const rd = {};
+  for (const [k, v] of Object.entries(g.rd || {}).slice(0, 100)) {
+    const b = v?.best;
+    rd[int(+k)] = {
+      d: (Array.isArray(v?.d) ? v.d : []).slice(0, 6).map((x) => [txt(x?.[0], 14), txt(x?.[1], 14), int(x?.[2])]),
+      best: b ? { n: txt(b.n, 14), pts: int(b.pts), t: txt(b.t, 40) } : null,
+    };
+  }
+  return { id: g.id, src: g.src === "en ligne" ? "en ligne" : "vraies cartes", r: int(g.r), p: g.p.map((p) => ({ n: txt(p?.n, 14), s: int(p?.s) })), pv: Math.max(0, Math.min(100000, int(g.pv))), rd };
+}
+// ajoute ou met à jour une partie dans un groupe (recommence si deux écritures se croisent)
+async function saveInGroup(code, id, make) {
+  for (let essai = 0; essai < 4; essai++) {
+    const { data: row, error } = await groups().select("games,version").eq("code", code).maybeSingle();
+    if (error) throw error;
+    if (!row) return false;
+    const old = row.games.find((x) => x.id === id), next = make(old);
+    const games = row.games.filter((x) => x.id !== id);
+    if (next && next.r > 0) games.push(next);
+    games.sort((a, b) => b.id - a.id);
+    const { data, error: e2 } = await groups().update({ games: games.slice(0, 200), version: row.version + 1 }).eq("code", code).eq("version", row.version).select("code");
+    if (e2) throw e2;
+    if (data.length) return true;
+  }
+  return false;
+}
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "apikey,authorization,content-type", "Access-Control-Allow-Methods": "POST,GET,OPTIONS" };
 const out = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 function view(T, i) {
-  if (!T.G) return { t: "lobby", host: i === 0, names: T.players.map((p) => p.name), bots: T.players.map((p) => !!p.bot), pv: T.pv };
+  if (!T.G) return { t: "lobby", host: i === 0, names: T.players.map((p) => p.name), bots: T.players.map((p) => !!p.bot), pv: T.pv, gr: T.gr };
   E.setG(T.G);
   const cur = T.G.cur;
-  return { ...E.viewOf(i), host: i === 0, bot: cur !== null && !!T.G.P[cur].bot };
+  return { ...E.viewOf(i), gr: T.gr, host: i === 0, bot: cur !== null && !!T.G.P[cur].bot };
 }
 // renvoie vrai si la table a changé
 function act(T, b, i) {
@@ -33,14 +66,37 @@ Deno.serve(async (req) => {
   if (req.method === "GET") return out({ ok: true });
   try {
     const text = await req.text();
-    if (text.length > 4000) return out({ error: "trop grand" }, 413);
+    if (text.length > 30000) return out({ error: "trop grand" }, 413);
     const b = JSON.parse(text);
+    if (b.a === "gcreate") {
+      const { count } = await groups().select("code", { count: "exact", head: true });
+      if (count > 500) return out({ error: "complet" }, 429);
+      const code = E.newId(12), name = txt(b.name, 24) || "Groupe";
+      const { error } = await groups().insert({ code, name, games: [], version: 1 });
+      if (error) throw error;
+      return out({ g: code, name });
+    }
+    if (b.a === "gget") {
+      const { data: row, error } = await groups().select("name,games").eq("code", gcode(b.g)).maybeSingle();
+      if (error) throw error;
+      return out(row ? { name: row.name, games: row.games } : { error: "gone" });
+    }
+    if (b.a === "gput") {
+      const game = cleanGame(b.game);
+      if (!game) return out({ error: "partie invalide" }, 400);
+      return out({ ok: await saveInGroup(gcode(b.g), game.id, () => game) });
+    }
     if (b.a === "create") {
       await tables().delete().lt("updated_at", new Date(Date.now() - 864e5).toISOString());
       const { count } = await tables().select("code", { count: "exact", head: true });
       if (count > 300) return out({ error: "complet" }, 429);
       const me = { id: E.newId(), key: E.newId(24), name: E.clean(b.name) || "Hôte" };
-      const code = E.newId(6), T = { mode: [0, 1, 2].includes(b.mode) ? b.mode : 1, rs: b.rs === 0 ? 0 : 1, nb: !!b.nb, pv: Number.isInteger(b.pv) && b.pv > 0 && b.pv <= 100000 ? b.pv : 0, players: [me], G: null };
+      let gr = null;
+      if (gcode(b.g)) {
+        const { data: row } = await groups().select("name").eq("code", gcode(b.g)).maybeSingle();
+        if (row) gr = { c: gcode(b.g), n: row.name };
+      }
+      const code = E.newId(6), T = { gr, mode: [0, 1, 2].includes(b.mode) ? b.mode : 1, rs: b.rs === 0 ? 0 : 1, nb: !!b.nb, pv: Number.isInteger(b.pv) && b.pv > 0 && b.pv <= 100000 ? b.pv : 0, players: [me], G: null };
       const { error } = await tables().insert({ code, state: T, version: 1 });
       if (error) throw error;
       return out({ code, id: me.id, key: me.key, ver: 1, view: view(T, 0) });
@@ -67,6 +123,12 @@ Deno.serve(async (req) => {
         if (e2) throw e2;
         if (!data.length) continue; // quelqu'un a joué en même temps : on recommence
         ver++;
+        // donne terminée dans une table de groupe : on l'inscrit dans l'historique partagé
+        if (T.gr && T.G?.done && ["put", "tick", "start", "next"].includes(b.a)) {
+          E.setG(T.G);
+          const s = E.summary();
+          await saveInGroup(T.gr.c, s.id, (old) => cleanGame({ ...s, src: "en ligne", rd: { ...(old?.rd || {}), [s.r]: s.data } }));
+        }
       }
       return out({ ver, changed, ...(me ? { id: me.id, key: me.key } : {}), view: view(T, i) });
     }
