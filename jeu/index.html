@@ -250,7 +250,7 @@ function drawLobby(v){show([...HOME,'table','join'],false);$('lobby').hidden=fal
 async function enter(a,extra){const d=await api(a,extra).catch(()=>({error:'net'}));
  if(d.error){T=null;return d.error}
  T={code:d.code||T.code,id:d.id,key:d.key};store('pcj-me-'+T.code,T);listen();apply(d);return null}
-$('invite').onclick=async()=>{const name=clean($('n0').value)||'Hôte';store('pcj-n0',$('n0').value);$('invite').disabled=true;T=null;
+$('invite').onclick=async()=>{const name=clean($('n0').value)||'Hôte';try{localStorage.setItem('pcj-n0',$('n0').value)}catch(e){}$('invite').disabled=true;T=null;
  if(await enter('create',{name,mode:+$('fm').value,rs:+$('rs').value,nb:$('bo').value==='0',pv:pvRead()}))alert('Serveur injoignable, réessaie dans un instant.');$('invite').disabled=false};
 $('addbot').onclick=()=>act('addbot');$('go').onclick=()=>act('start');
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&online)act('get')});
@@ -271,7 +271,7 @@ $('cbtn').onclick=()=>location.href='compteur.html';
 const R0=PC.rules();const saveRules=()=>PC.put('pcj-rules',{fm:+$('fm').value,rs:+$('rs').value,bo:+$('bo').value,pv:pvRead()});
 const pvRead=PC.valueSelect($('pv'),$('pvx'),R0.pv,()=>saveRules());$('fm').value=R0.fm;$('rs').value=R0.rs;$('bo').value=R0.bo;
 ['fm','rs','bo'].forEach(i=>$(i).onchange=saveRules);
-['n0','n1','n2'].forEach(i=>{try{$(i).value=localStorage.getItem('pcj-'+i)||''}catch(e){}});
+['n0','n1','n2'].forEach(i=>{try{$(i).value=clean(localStorage.getItem('pcj-'+i)||'')}catch(e){}});
 $('q').onclick=()=>$('help').hidden=!$('help').hidden;
 $('start').onclick=()=>{online=false;isGuest=false;const names=['Toi','Léa','Max'].map((d,i)=>{const v=clean($('n'+i).value);try{localStorage.setItem('pcj-n'+i,v)}catch(e){}return v||d});
  G={id:Date.now(),rounds:0,mode:+$('fm').value,rs:+$('rs').value,nb:$('bo').value==='0',pv:pvRead(),P:Array.from({length:+$('nb').value+1},(_,i)=>({id:i?null:'host',name:names[i],bot:i>0,score:0,f:null}))};newRound()};
@@ -281,7 +281,7 @@ async function home(){if(online){const host=!isGuest,code=T.code;if(host){const 
 let quitting=false;
 $('quit').onclick=()=>{if(!V.done&&!quitting){quitting=true;$('quit').textContent='Touche encore pour quitter';setTimeout(()=>{quitting=false;$('quit').textContent='Terminer la partie'},3000);return}quitting=false;$('quit').textContent='Terminer la partie';home()};
 $('cancel').onclick=home;
-$('jbtn').onclick=async()=>{const v=clean($('jname').value);if(!v)return $('jname').focus();store('pcj-n0',v);$('jform').hidden=true;$('jmsg').textContent='Connexion…';
+$('jbtn').onclick=async()=>{const v=clean($('jname').value);if(!v)return $('jname').focus();try{localStorage.setItem('pcj-n0',v)}catch(e){}$('jform').hidden=true;$('jmsg').textContent='Connexion…';
  T={code:table};const err=await enter('join',{name:v});if(err){$('jmsg').textContent=err==='full'?'La table est complète ou la partie a commencé.':err==='gone'?'Cette table n’existe plus.':'Serveur injoignable, recharge la page.'}};
 $('codego').onclick=()=>{const c=$('codein').value.toLowerCase().replace(/[^a-z0-9]/g,'');if(c)location.href=location.pathname+'?t='+c};
 drawFriends();
