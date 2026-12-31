@@ -64,12 +64,47 @@ summary{list-style:none;cursor:pointer}summary::-webkit-details-marker{display:n
 #head{font-size:17px;font-weight:700;color:#8e8e93;margin:6px auto 4px;min-height:44px;display:flex;align-items:center;justify-content:center}
 #clock{font-size:40px;font-weight:800;font-variant-numeric:tabular-nums;margin-bottom:4px}
 #paused{position:fixed;inset:0;max-width:none;z-index:2;background:#f2f2f7;display:grid;place-content:center;gap:16px;font-size:34px;font-weight:700;padding:30px}
+
+/* écrans simples : une image, un gros bouton */
+body{padding-top:calc(70px + env(safe-area-inset-top))}
+h1{margin:0 auto 4px}
+.art{display:block;width:150px;height:150px;margin:0 auto 12px;mix-blend-mode:multiply;filter:brightness(1.03)}.art.xl{width:240px;height:240px;margin-bottom:24px}
+.big{min-height:96px;border-radius:32px;font-size:44px;font-weight:700}
+input{min-height:76px;font-size:26px}
+.ico{display:flex;align-items:center;justify-content:center;width:44px;min-height:44px;height:44px;border-radius:50%;background:#fff;padding:0;margin:0;font-size:22px}
+.help{position:absolute;right:14px;top:calc(12px + env(safe-area-inset-top));font-weight:800;color:#007aff;max-width:44px}
+.gear{margin:8px auto}
+.round{right:14px}.net{right:66px}.net.ok{display:none}
+.huge{font-size:40px;font-weight:800;letter-spacing:-.02em;line-height:1.15;margin:6px auto 16px}.red{color:#ff3b30}
+.say{font-size:24px;font-weight:700;margin:6px auto 12px}
+.emo{font-size:84px;line-height:1.4}
+.q{font-size:28px;margin:6px auto 16px}
+.card{padding:26px 14px;font-size:30px}.card.word{font-size:48px;padding:48px 14px}.card.ok{color:#248a3d}.card.small{font-size:22px;padding:12px}
+.avs{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin:8px auto 18px}
+.av{display:inline-block;width:66px;font-size:14px;font-weight:600;text-align:center;color:#000;white-space:nowrap;overflow:hidden}
+.av i{position:relative;display:grid;place-items:center;width:58px;height:58px;margin:4px auto;border-radius:50%;color:#fff;font:700 26px/1 -apple-system,system-ui,sans-serif}
+.av u{position:absolute;right:-6px;top:-4px;min-width:26px;height:26px;padding:0 5px;border-radius:13px;background:#000;color:#fff;font-size:14px;line-height:26px;text-decoration:none}
+.av.ok u{background:#34c759}.av.wait i{opacity:.35}.av.away i{background:#c7c7cc!important}
+.av.xl{width:130px;font-size:20px}.av.xl i{width:112px;height:112px;font-size:52px}
+.sco{display:flex;flex-direction:column;align-items:center}.sco b{font-size:28px;font-variant-numeric:tabular-nums}
+.teams{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}.teams div{border-radius:28px;font-size:56px;color:#fff;padding:12px}.t0{background:#ff9500}.t1{background:#af52de}
+.pick{display:flex;align-items:center;gap:14px;text-align:left;min-height:96px}.pick .av{flex:none;pointer-events:none}.pick b{font-size:24px;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}.face{border:5px solid transparent;margin:0}.face.sel{border-color:#007aff}
+.ab{min-height:190px;font-size:30px}
+.res{border-radius:30px;padding:16px;margin-bottom:12px;background:#fff;border-top:14px solid #007aff}.res1{border-color:#ff9500}.res p{font-size:20px;font-weight:700}.res>b{display:block;font-size:48px}.res .avs{margin:0 auto}
+.duo,.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.duo .card{font-size:24px;overflow-wrap:anywhere}
+.dots{display:flex;justify-content:center;gap:7px;margin:-48px auto 30px;height:12px}.dots i{width:11px;height:11px;border-radius:50%;background:#d1d1d6}.dots i.on{background:#007aff}
+#clock{height:16px;border-radius:8px;background:#e5e5ea;overflow:hidden;margin:0 auto 18px}#clock i{display:block;height:100%;background:#34c759;border-radius:8px}#clock.hurry i{background:#ff3b30}
+.add{width:66px;height:66px;min-height:0;border-radius:50%;padding:0;margin:4px 0 0;font-size:26px}.add small{font-size:18px;color:#007aff}
+.plain{width:auto;min-height:0;background:none;padding:0;margin:0}
+.how p{display:flex;align-items:center;gap:18px;background:#fff;border-radius:24px;padding:16px 20px;margin-bottom:10px;font-size:24px;font-weight:700;text-align:left}.how i{font-style:normal;font-size:44px}
+summary.ico{list-style:none}
 </style></head><body>
 <a class="back" href="./" aria-label="Les jeux">‹</a><small class="net" id="net"></small>
 <div id="body"></div>
-<button id="manage" class="round" hidden aria-label="Joueurs">👥</button>
+<button id="manage" class="round" hidden aria-label="Menu">⋯</button>
 <div id="panel" hidden></div>
-<div id="paused" hidden><div>⏸ Pause</div><button id="resume" class="go">▶︎ Reprendre</button></div>
+<div id="paused" hidden><div>⏸</div><button id="resume" class="go big">▶︎</button></div>
 <script src="commun.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
