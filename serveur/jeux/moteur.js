@@ -35,6 +35,9 @@ export function join(S, name, u, now = Date.now()) {
   return { me: p };
 }
 const P = (S, id) => S.players.find((p) => p.id === id);
+// même nom, sans tenir compte des accents, majuscules, tirets et articles
+const norm = (s) => String(s ?? "").normalize("NFD").toLowerCase().replace(/^(le |la |les |l[’' ]|un |une )/, "").replace(/[^a-z0-9]/g, "").replace(/s$/, "");
+const same = (a, b) => norm(a) !== "" && (norm(a) === norm(b) || (norm(a).length > 3 && String(b).split(/[ -]/).some((w) => norm(w) === norm(a) && w.length > 4)));
 const here = (S, now) => S.players.filter((p) => !p.bot && now - p.seen < AWAY);
 function setPhase(S, phase, sec, now) { S.phase = phase; S.step++; S.endAt = sec ? now + sec * 1000 : 0; }
 // tire un contenu pas encore servi
@@ -54,7 +57,7 @@ function quiTurn(S, now) {
   const d = S.d;
   d.order = d.order.filter((id) => P(S, id));
   if (d.i >= d.order.length) { d.i = 0; S.round++; if (S.round > S.opts.rounds) return end(S); }
-  d.who = d.order[d.i]; d.secret = identity(S); d.result = null;
+  d.who = d.order[d.i]; d.secret = identity(S); d.result = null; d.miss = 0;
   setPhase(S, "ask", S.opts.du, now);
 }
 function quiDone(S, found, by, now) {
@@ -67,10 +70,10 @@ function quiDone(S, found, by, now) {
 /* ---------- Le menteur ---------- */
 function liarRound(S, now) {
   S.round++; if (S.round > S.opts.rounds) return end(S);
-  const [q, a] = draw(S, MENTEUR, (x) => x[0]);
+  const q = draw(S, MENTEUR, (x) => x);
   const liar = S.players[rand(S.players.length)].id;
-  S.d = { q, a, liar, ids: S.players.map((p) => p.id), ans: {}, votes: {} };
-  for (const p of S.players) if (p.bot) S.d.ans[p.id] = ["Je crois que c’est Paris", "Aucune idée, 42 ?", "Le Maroc", "Le dauphin", "1969", "Toulouse"][rand(6)];
+  S.d = { q, liar, ids: S.players.map((p) => p.id), ans: {}, votes: {} };
+  for (const p of S.players) if (p.bot) S.d.ans[p.id] = ["Une limace au chocolat", "Danser avec une chèvre", "Acheter un château gonflable", "Me cacher dans le frigo", "Mon voisin", "Des chaussettes au fromage"][rand(6)];
   setPhase(S, "write", S.opts.du, now);
 }
 function liarShow(S, now) {
@@ -115,10 +118,9 @@ function intrusCount(S, now) {
 function intrusScore(S, now) {
   const d = S.d, gain = {};
   const add = (id, k) => { const p = P(S, id); if (p) { p.pts += k; gain[id] = (gain[id] || 0) + k; } };
-  const norm = (s) => String(s).normalize("NFD").replace(/[^a-z]/gi, "").toLowerCase().replace(/s$/, "");
   for (const id of d.bad) if (!d.caught.includes(id)) add(id, 2);
   if (d.caught.length) for (const id of d.ids) if (!d.bad.includes(id)) add(id, 1);
-  d.right = Object.keys(d.guesses).filter((id) => norm(d.guesses[id]) === norm(d.major));
+  d.right = Object.keys(d.guesses).filter((id) => same(d.guesses[id], d.major));
   for (const id of d.right) add(id, 1);
   d.gain = gain; setPhase(S, "reveal", 0, now);
 }
@@ -147,7 +149,10 @@ const NEXT = { qui: (S, now) => { S.d.i++; quiTurn(S, now); }, menteur: liarRoun
 export function tick(S, now = Date.now()) {
   if (S.paused || S.phase === "lobby" || S.phase === "end" || S.phase === "reveal") return false;
   const step = S.step, d = S.d, over = S.endAt && now >= S.endAt;
-  const all = (ids, got) => { const need = ids.filter((id) => P(S, id) && here(S, now).some((p) => p.id === id)); return need.length && need.every((id) => got[id] !== undefined); };
+  const all = (ids, got) => {
+    const humans = ids.filter((id) => P(S, id) && !P(S, id).bot), on = humans.filter((id) => here(S, now).some((p) => p.id === id));
+    return !humans.length || (on.length > 0 && on.every((id) => got[id] !== undefined));
+  };
   if (S.game === "qui") {
     if (!P(S, d.who)) { d.order = d.order.filter((id) => P(S, id)); quiTurn(S, now); }
     else if (over) quiDone(S, false, null, now);
@@ -202,6 +207,8 @@ export function act(S, me, a, now = Date.now()) {
   if (S.game === "qui" && S.phase === "ask") {
     if (t === "found" && (me.id !== d.who || (host && P(S, d.who).bot))) return quiDone(S, true, me.name, now);
     if (t === "giveup" && (me.id === d.who || host)) return quiDone(S, false, null, now);
+    // le joueur peut aussi proposer lui-même un nom : personne ne reste bloqué
+    if (t === "guess" && me.id === d.who) { if (same(a.v, d.secret)) return quiDone(S, true, me.name, now); if (clean(a.v, 30)) d.miss++; return; }
   }
   if (S.game === "menteur") {
     if (t === "answer" && S.phase === "write" && d.ids.includes(me.id)) { const v = clean(a.v, 60); if (v) d.ans[me.id] = v; }
@@ -225,12 +232,12 @@ export function view(S, me, now = Date.now()) {
     left: S.endAt ? Math.max(0, S.endAt - (S.paused || now)) : 0, teamPts: S.teamPts, min: MIN[g],
     players: S.players.map((p) => ({ id: p.id, name: p.name, u: p.u, pts: p.pts, team: p.team, bot: p.bot, on: p.bot || now - p.seen < AWAY })) };
   if (S.phase === "lobby" || S.phase === "end") return v;
-  if (g === "qui") { v.who = d.who; if (reveal) { v.secret = d.secret; v.result = d.result; } else if (me.id !== d.who) v.secret = d.secret; }
+  if (g === "qui") { v.who = d.who; if (reveal) { v.secret = d.secret; v.result = d.result; } else { if (me.id !== d.who) v.secret = d.secret; v.miss = d.miss; } }
   if (g === "menteur") {
     v.q = d.q; v.playing = d.ids.includes(me.id); v.liarMe = me.id === d.liar;
     v.done = Object.keys(S.phase === "write" ? d.ans : d.votes); v.mine = S.phase === "write" ? d.ans[me.id] : d.votes[me.id];
     if (S.phase !== "write") v.answers = d.order.map((id) => ({ id, t: d.ans[id] })).filter((x) => x.t);
-    if (reveal) Object.assign(v, { liar: d.liar, a: d.a, votes: d.votes, gain: d.gain });
+    if (reveal) Object.assign(v, { liar: d.liar, votes: d.votes, gain: d.gain });
   }
   if (g === "intrus") {
     v.playing = d.ids.includes(me.id); v.word = d.words[me.id]; v.ids = d.ids; v.speaker = d.order[d.i]; v.order = d.order;
