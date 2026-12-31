@@ -117,13 +117,15 @@ Deno.serve(async (req) => {
       const T = row.state;
       let i = T.players.findIndex((p) => !p.bot && p.id === b.id && p.key === b.key), changed = false, me = null;
       if (b.a === "join" && i < 0) {
-        if (T.G || T.players.length >= 5) return out({ error: "full" });
+        if (T.players.length >= 5) return out({ error: "full" });
         let name = E.clean(b.name) || "Invité", n = 2;
         while (T.players.some((p) => p.name === name)) name = E.clean(b.name).slice(0, 10) + " " + n++;
         me = { id: E.newId(), key: E.newId(24), name };
         T.players.push(me); i = T.players.length - 1; changed = true;
+        // partie déjà commencée : on s'assoit et on joue à partir de la donne suivante
+        if (T.G) T.G.P.push({ name, bot: false, score: 0, f: null, off: true, late: true, board: [[], [], []], dis: [], hand: [], sub: false, pending: null });
         // table complète : la partie s'ouvre tout de suite, sans attendre l'hôte
-        if (T.players.length >= (T.n || 3)) begin(T);
+        else if (T.players.length >= (T.n || 3)) begin(T);
       }
       if (i < 0) return out({ error: "inconnu" }, 403);
       if (b.a === "end" && i === 0) { await tables().delete().eq("code", b.code); return out({ error: "gone", changed: true }); }

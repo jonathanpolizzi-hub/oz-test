@@ -184,7 +184,7 @@ function newRound(){G.v=2;G.deck=shuffle([...Array(52).keys()]);G.done=false;G.r
  // on tourne dans l'ordre de la table ; le premier à parler change à chaque donne
  G.pos=(G.rounds-1)%G.P.length-1;
  // à 4 ou 5 : trois jouent, les autres se reposent à tour de rôle (ceux juste avant le premier à parler)
- G.P.forEach((p,i)=>{const n=G.P.length;p.off=(i-(G.rounds-1)%n+n)%n>=3;p.board=[[],[],[]];p.dis=[];p.hand=[];p.sub=false;p.pending=null});
+ G.P.forEach((p,i)=>{const n=G.P.length;p.off=(i-(G.rounds-1)%n+n)%n>=3;p.late=false;p.board=[[],[],[]];p.dis=[];p.hand=[];p.sub=false;p.pending=null});
  G.P.forEach(p=>{if(p.f&&!p.off){p.hand=sortHand(deal(p.f.n));if(p.bot)botAct(p)}});
  nextTurn()}
 function nextTurn(){const n=G.P.length;G.cur=null;
@@ -210,7 +210,7 @@ function viewOf(i){const me=G.P[i];return{t:'game',me:i,id:G.id,round:G.rounds,d
  wait:G.P.filter(p=>p.f&&!p.sub&&!p.off).map(p=>p.name),
  P:G.P.map((p,j)=>{let b=j===i&&p.pending?p.pending:p.board;
   if(j!==i&&!p.off&&!G.done&&(p.f||(me.f&&!me.off)))b=(p.f?[[],[],[]]:b).map((r,k)=>p.f?Array(CAP[k]).fill(-1):r.map(()=>-1));
-  return{name:p.name,bot:!!p.bot,off:p.off,score:p.score,fan:p.f?p.f.n:0,board:b}})}}
+  return{name:p.name,bot:!!p.bot,late:!!p.late,off:p.off,score:p.score,fan:p.f?p.f.n:0,board:b}})}}
 
 // ---------- affichage ----------
 function rowsHTML(p,mine){return [0,1,2].map(k=>{const cs=p.board[k],add=mine?put.filter(x=>x.k===k).map(x=>x.c):[];
@@ -225,10 +225,10 @@ const imgs={};
 function majZone(el,html){if(el._h===html)return;el._h=html;const t=document.createElement('template');t.innerHTML=html;
  t.content.querySelectorAll('.c[data-c]').forEach(c=>{const n=c.dataset.c,i=c.querySelector('img');if(imgs[n])i.replaceWith(imgs[n]);else imgs[n]=i});el.replaceChildren(t.content)}
 function render(){const me=V.P[V.me];
- const resting=V.P.filter((p,i)=>p.off&&i!==V.me);
- majZone($('opp'),V.P.map((p,i)=>i===V.me||p.off?'':'<div class="panel mini'+(V.cur===i?' turn':'')+'">'+title(p,V.cur===i)+rowsHTML(p,false)+'</div>').join('')+resting.map(p=>'<p class="sit">😌 '+clean(p.name)+' se repose · '+sign(p.score)+' pts</p>').join(''));
+ const resting=V.P.filter((p,i)=>p.off&&i!==V.me);const why=p=>p.late?' arrive à la prochaine donne':' se repose';
+ majZone($('opp'),V.P.map((p,i)=>i===V.me||p.off?'':'<div class="panel mini'+(V.cur===i?' turn':'')+'">'+title(p,V.cur===i)+rowsHTML(p,false)+'</div>').join('')+resting.map(p=>'<p class="sit">😌 '+clean(p.name)+why(p)+' · '+sign(p.score)+' pts</p>').join(''));
  $('opp').classList.toggle('stack',!!me.off);
- $('me').classList.toggle('turn',V.cur===V.me);majZone($('me'),title(me,V.cur===V.me)+(me.off?'<p class="rest">😌 Tu te reposes cette donne</p>':rowsHTML(me,true)));
+ $('me').classList.toggle('turn',V.cur===V.me);majZone($('me'),title(me,V.cur===V.me)+(me.off?'<p class="rest">'+(me.late?'👋 Tu joues à partir de la prochaine donne':'😌 Tu te reposes cette donne')+'</p>':rowsHTML(me,true)));
  $('hand').classList.toggle('fin',V.done);majZone($('hand'),V.done?'':left().map(c=>face(c,sel===c?'drag sel':'drag')).join(''));
  // la zone des cartes garde sa hauteur pendant qu'on les pose
  if(!V.done&&V.hand.length)$('hand').style.minHeight=Math.max(parseFloat($('hand').style.minHeight)||0,$('hand').offsetHeight)+'px';
@@ -365,7 +365,7 @@ $('quit').onclick=()=>{if(!V.done&&!quitting){quitting=true;$('quit').textConten
 $('cancel').onclick=home;
 $('jbtn').onclick=async()=>{const v=clean($('jname').value);if(!v)return $('jname').focus();try{localStorage.setItem('pcj-n0',v)}catch(e){}$('jform').hidden=true;$('jmsg').textContent='Connexion…';
  if(tables().length>=MAX){$('jmsg').innerHTML=FULL+'<br><a href="./#jouer" style="color:inherit">Voir mes parties</a>';return}
- T={code:table};const err=await enter('join',{name:v});if(err){$('jmsg').textContent=err==='full'?'La table est complète ou la partie a commencé.':err==='gone'?'Cette table n’existe plus.':'Serveur injoignable, recharge la page.'}};
+ T={code:table};const err=await enter('join',{name:v});if(err){$('jmsg').textContent=err==='full'?'La table est complète (5 joueurs).':err==='gone'?'Cette table n’existe plus.':'Serveur injoignable, recharge la page.'}};
 $('codego').onclick=()=>{const c=$('codein').value.toLowerCase().replace(/[^a-z0-9]/g,'');if(c)location.href=location.pathname+'?t='+c};
 drawFriends();
 // ---------- mes parties, attente, autre appareil ----------

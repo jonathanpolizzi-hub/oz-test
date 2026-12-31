@@ -46,7 +46,7 @@ function newRound(){G.v=2;G.deck=shuffle([...Array(52).keys()]);G.done=false;G.r
  // on tourne dans l'ordre de la table ; le premier à parler change à chaque donne
  G.pos=(G.rounds-1)%G.P.length-1;
  // à 4 ou 5 : trois jouent, les autres se reposent à tour de rôle (ceux juste avant le premier à parler)
- G.P.forEach((p,i)=>{const n=G.P.length;p.off=(i-(G.rounds-1)%n+n)%n>=3;p.board=[[],[],[]];p.dis=[];p.hand=[];p.sub=false;p.pending=null});
+ G.P.forEach((p,i)=>{const n=G.P.length;p.off=(i-(G.rounds-1)%n+n)%n>=3;p.late=false;p.board=[[],[],[]];p.dis=[];p.hand=[];p.sub=false;p.pending=null});
  G.P.forEach(p=>{if(p.f&&!p.off){p.hand=sortHand(deal(p.f.n));if(p.bot)botAct(p)}});
  nextTurn()}
 function nextTurn(){const n=G.P.length;G.cur=null;
@@ -70,7 +70,7 @@ function viewOf(i){const me=G.P[i];return{t:'game',me:i,id:G.id,round:G.rounds,d
  wait:G.P.filter(p=>p.f&&!p.sub&&!p.off).map(p=>p.name),
  P:G.P.map((p,j)=>{let b=j===i&&p.pending?p.pending:p.board;
   if(j!==i&&!p.off&&!G.done&&(p.f||(me.f&&!me.off)))b=(p.f?[[],[],[]]:b).map((r,k)=>p.f?Array(CAP[k]).fill(-1):r.map(()=>-1));
-  return{name:p.name,bot:!!p.bot,off:p.off,score:p.score,fan:p.f?p.f.n:0,board:b}})}}
+  return{name:p.name,bot:!!p.bot,late:!!p.late,off:p.off,score:p.score,fan:p.f?p.f.n:0,board:b}})}}
 
 const HAND=(c,h)=>{const N=['2','3','4','5','6','7','8','9','10','Valet','Dame','Roi','As'],PL=['2','3','4','5','6','7','8','9','10','Valets','Dames','Rois','As'],de=(h===12?'d’':'de ')+PL[h];
  return['carte haute '+N[h],'paire '+de,'double paire','brelan '+de,'suite','couleur','full','carré '+de,h===12?'quinte flush royale':'quinte flush'][c]};
