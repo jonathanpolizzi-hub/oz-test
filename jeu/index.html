@@ -59,9 +59,11 @@ details{margin:4px 0 8px;text-align:center}summary{font-weight:700;padding:11px;
 <p id="install" hidden style="font-size:13px">📲 <b>Installer l’appli (iPhone) :</b> dans Safari, bouton Partager, puis « Sur l’écran d’accueil ».</p>
 </div>
 <div id="join" class="panel" hidden><div id="jform"><p style="margin-bottom:8px">Tu es invité à la table</p><input id="jname" placeholder="Ton prénom" maxlength="12"><button class="blue" id="jbtn">Rejoindre</button></div><p id="jmsg"></p></div>
-<div id="lobby" class="panel" hidden><p style="margin-bottom:8px"><b>Invite tes amis</b> (3 joueurs max)</p><div id="qr"></div>
-<a id="wa" target="_blank" rel="noopener">Envoyer par WhatsApp</a><button id="copy">Copier le lien</button><p style="font-size:14px">Code de la table : <b id="tcode" style="font-size:20px;letter-spacing:2px"></b></p><div id="plist" style="margin:8px 0"></div><p id="lwait" hidden style="margin-bottom:8px">En attente du début…</p>
-<button id="addbot">Ajouter un bot</button><button class="blue" id="go">Commencer</button><button id="cancel">Annuler</button>
+<div id="lobby" class="panel" hidden><p id="ltitle" style="margin-bottom:6px;font-size:18px;font-weight:700"></p><div id="plist" style="margin:8px 0"></div><p id="lwait" hidden style="margin-bottom:8px"></p>
+<button class="blue" id="go">▶️ Jouer maintenant</button>
+<details id="invbox" open><summary>Inviter des amis (3 joueurs max)</summary><div id="qr"></div>
+<a id="wa" target="_blank" rel="noopener">Envoyer par WhatsApp</a><button id="copy">Copier le lien</button><p style="font-size:14px;margin-bottom:8px">Code de la table : <b id="tcode" style="font-size:20px;letter-spacing:2px"></b></p></details>
+<button id="addbot">Ajouter un bot</button><button id="cancel">Annuler</button>
 <p style="font-size:13px">🔒 Les cartes sont mélangées sur un serveur : personne à la table ne peut les voir.</p></div>
 <button id="cbtn">✏️ Vraies cartes : compter les points</button>
 <div id="table" hidden>
@@ -252,7 +254,13 @@ function drawLobby(v){document.body.classList.remove('playing');show([...HOME,'t
  $('tcode').textContent=T.code;$('wa').href='https://wa.me/?text='+encodeURIComponent('Viens jouer au poker chinois : '+link);
  $('copy').onclick=()=>navigator.clipboard?.writeText(link).then(()=>$('copy').textContent='Lien copié ✅');
  $('plist').innerHTML=v.names.map((n,i)=>'<p><b>'+clean(n)+'</b>'+(v.bots[i]?' (bot)':' ✅')+'</p>').join('')+(v.pv?'<p class="foul">1 point = '+PC.euro(v.pv)+'</p>':'')+(v.gr?'<p>👥 Groupe : <b>'+PC.text(v.gr.n)+'</b></p>':'');
- $('go').hidden=!v.host;$('go').disabled=v.names.length<2;$('addbot').hidden=!v.host||v.names.length>=3;$('lwait').hidden=v.host}
+ const n=v.names.length,box=$('invbox');
+ $('ltitle').textContent=v.host?(n<2?'Invite au moins un ami':n+' joueurs prêts'):'✅ Tu es à la table';
+ $('go').hidden=!v.host;$('go').disabled=n<2;$('go').textContent=n<2?'En attente d’un joueur…':'▶️ Jouer maintenant';
+ $('lwait').hidden=v.host;$('lwait').textContent='⏳ '+v.names[0]+' va lancer la partie : tes cartes arriveront ici toutes seules.';
+ // l'invitation est réservée à l'hôte ; elle se replie dès qu'un ami est arrivé
+ box.hidden=!v.host;const k=T.code+(n<2);if(box.dataset.k!==k){box.dataset.k=k;box.open=n<2}
+ $('addbot').hidden=!v.host||n>=3;$('cancel').textContent=v.host?'Annuler':'Quitter la table'}
 async function enter(a,extra){const d=await api(a,extra).catch(()=>({error:'net'}));
  if(d.error){T=null;return d.error}
  T={code:d.code||T.code,id:d.id,key:d.key};store('pcj-me-'+T.code,T);listen();apply(d);return null}
