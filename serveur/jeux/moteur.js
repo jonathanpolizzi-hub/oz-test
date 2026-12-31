@@ -8,7 +8,7 @@ export const AWAY = 15000;
 export const MIN = { qui: 2, menteur: 3, intrus: 3, prefere: 2 };
 const one = (v, list) => (list.includes(v) ? v : list[0]);
 function options(game, o = {}) {
-  if (game === "qui") return { cat: one(o.cat, ["tout", ...Object.keys(QUI)]), level: one(o.level, [0, 1]), du: one(o.du, [90, 60, 120]), rounds: one(o.rounds, [2, 1, 3]), teams: !!o.teams };
+  if (game === "qui") return { cat: one(o.cat, ["tout", ...Object.keys(QUI)]), level: one(o.level, [0, 1]), du: one(o.du, [180, 120, 300]), rounds: one(o.rounds, [3, 1, 5]), teams: !!o.teams };
   if (game === "menteur") return { du: one(o.du, [60, 45, 90]), rounds: one(o.rounds, [5, 3, 10]) };
   if (game === "intrus") return { level: one(o.level, ["facile", "difficile"]), du: one(o.du, [30, 45, 60]), rounds: one(o.rounds, [3, 5, 8]), many: o.many !== false, guess: !!o.guess };
   return { cat: one(o.cat, ["tout", ...Object.keys(PREFERE)]), du: one(o.du, [30, 45, 60]), rounds: one(o.rounds, [10, 5, 15]), points: !!o.points };
@@ -31,7 +31,7 @@ export function join(S, name, u, now = Date.now()) {
   if (S.phase === "end") return { error: "finie" };
   const p = addPlayer(S, name, u, now);
   if (S.opts.teams && S.phase !== "lobby") { const c = [0, 1].map((t) => S.players.filter((x) => x.team === t).length); p.team = c[0] <= c[1] ? 0 : 1; }
-  if (S.game === "qui" && S.phase !== "lobby") S.d.order.push(p.id);
+  if (S.game === "qui" && S.phase === "ask") S.d.secrets[p.id] = identity(S);
   return { me: p };
 }
 const P = (S, id) => S.players.find((p) => p.id === id);
@@ -53,18 +53,18 @@ function identity(S) {
   const cats = S.opts.cat === "tout" ? Object.keys(QUI) : [S.opts.cat];
   return draw(S, [...new Set(cats.flatMap((c) => QUI[c][S.opts.level]))], (x) => x);
 }
-function quiTurn(S, now) {
-  const d = S.d;
-  d.order = d.order.filter((id) => P(S, id));
-  if (d.i >= d.order.length) { d.i = 0; S.round++; if (S.round > S.opts.rounds) return end(S); }
-  d.who = d.order[d.i]; d.secret = identity(S); d.result = null; d.miss = 0;
+// chacun a son personnage en même temps : on voit ceux des autres, jamais le sien
+function quiRound(S, now) {
+  S.round++; if (S.round > S.opts.rounds) return end(S);
+  S.d = { secrets: {}, done: {}, miss: {} };
+  for (const p of S.players) S.d.secrets[p.id] = identity(S);
   setPhase(S, "ask", S.opts.du, now);
 }
-function quiDone(S, found, by, now) {
-  const d = S.d; let pts = 0;
-  if (found) { const left = (S.endAt - now) / (S.opts.du * 1000); pts = left > 2 / 3 ? 3 : left > 1 / 3 ? 2 : 1; const p = P(S, d.who); p.pts += pts; if (S.opts.teams) S.teamPts[p.team] += pts; }
-  d.result = { found, pts, by };
-  setPhase(S, "reveal", 0, now);
+function quiFound(S, id, now) {
+  const d = S.d, p = P(S, id);
+  if (!p || d.secrets[id] === undefined || d.done[id] !== undefined) return;
+  const left = (S.endAt - now) / (S.opts.du * 1000), pts = left > 2 / 3 ? 3 : left > 1 / 3 ? 2 : 1;
+  p.pts += pts; if (S.opts.teams) S.teamPts[p.team] += pts; d.done[id] = pts;
 }
 
 /* ---------- Le menteur ---------- */
@@ -144,7 +144,7 @@ function prefShow(S, now) {
   setPhase(S, "reveal", 0, now);
 }
 
-const NEXT = { qui: (S, now) => { S.d.i++; quiTurn(S, now); }, menteur: liarRound, intrus: intrusRound, prefere: prefRound };
+const NEXT = { qui: quiRound, menteur: liarRound, intrus: intrusRound, prefere: prefRound };
 // passe à la suite quand le temps est fini ou que tous les présents ont répondu
 export function tick(S, now = Date.now()) {
   if (S.paused || S.phase === "lobby" || S.phase === "end" || S.phase === "reveal") return false;
@@ -154,8 +154,7 @@ export function tick(S, now = Date.now()) {
     return !humans.length || (on.length > 0 && on.every((id) => got[id] !== undefined));
   };
   if (S.game === "qui") {
-    if (!P(S, d.who)) { d.order = d.order.filter((id) => P(S, id)); quiTurn(S, now); }
-    else if (over) quiDone(S, false, null, now);
+    if (over || all(Object.keys(d.secrets), d.done)) setPhase(S, "reveal", 0, now);
   } else if (S.game === "menteur") {
     if (S.phase === "write" && (over || all(d.ids, d.ans))) liarShow(S, now);
     else if (S.phase === "vote" && (over || all(d.ids, d.votes))) liarScore(S, now);
@@ -171,11 +170,11 @@ export function remove(S, id, now = Date.now()) {
   const d = S.d;
   if (d.votes) delete d.votes[id];
   if (d.ans) delete d.ans[id];
+  if (d.secrets && S.phase === "ask") { delete d.secrets[id]; delete d.done[id]; }
   if (!S.players.some((p) => !p.bot)) return end(S);
   if (S.host === id) S.host = S.players.find((p) => !p.bot).id;
   if (S.phase !== "lobby" && S.phase !== "end") {
     if (S.players.length < 2) return end(S);
-    if (S.game === "qui") { const k = d.order.indexOf(id); d.order = d.order.filter((x) => x !== id); if (k >= 0 && k < d.i) d.i--; if (d.who === id) quiTurn(S, now); }
     // le menteur ou l'intrus est parti : on relance la manche
     if ((S.game === "menteur" && d.liar === id) || (S.game === "intrus" && d.bad.includes(id))) if (S.phase !== "reveal") { S.round--; NEXT[S.game](S, now); }
   }
@@ -186,29 +185,25 @@ export function act(S, me, a, now = Date.now()) {
   if (t === "takeover") { const h = P(S, S.host); if (!h || now - h.seen > AWAY) { S.host = me.id; S.step++; } return; }
   if (host) {
     if (t === "remove" && a.id !== me.id) return remove(S, a.id, now);
-    if (t === "bot" && S.players.length < 12) { const n = ["Léa","Max","Zoé","Tom","Inès","Hugo","Nina","Paul","Lou","Sam","Eva"].find((x) => !S.players.some((p) => p.name === x)) || "Ami"; const r = join(S, n, null, now); if (r.me) { r.me.bot = true; const old = r.me.id; r.me.id = "bot" + old; if (d.order) d.order = d.order.map((x) => (x === old ? r.me.id : x)); } return; }
+    if (t === "bot" && S.players.length < 12) { const n = ["Léa","Max","Zoé","Tom","Inès","Hugo","Nina","Paul","Lou","Sam","Eva"].find((x) => !S.players.some((p) => p.name === x)) || "Ami"; const r = join(S, n, null, now); if (r.me) { r.me.bot = true; const old = r.me.id; r.me.id = "bot" + old; if (S.d.secrets?.[old]) { S.d.secrets[r.me.id] = S.d.secrets[old]; delete S.d.secrets[old]; } } return; }
     if (t === "stop") return end(S);
     if (t === "pause" && S.phase !== "lobby" && S.phase !== "end") { if (S.paused) { if (S.endAt) S.endAt += now - S.paused; S.paused = 0; } else S.paused = now; S.step++; return; }
-    if (t === "du" && [30, 45, 60, 90, 120].includes(a.v)) { S.opts.du = a.v; return; }
+    if (t === "du" && [30, 45, 60, 90, 120, 180, 300].includes(a.v)) { S.opts.du = a.v; return; }
     if (t === "again" && S.phase === "end") { S.phase = "lobby"; S.round = 0; S.step++; S.d = {}; S.teamPts = [0, 0]; S.gid = S.code + "-" + rid(); for (const p of S.players) p.pts = 0; return; }
     if (t === "start" && S.phase === "lobby") {
       if (S.players.length < MIN[S.game]) return;
-      if (S.game === "qui") {
-        const order = mix(S.players.map((p) => p.id));
-        if (S.opts.teams) order.forEach((id, i) => (P(S, id).team = i % 2));
-        S.d = { order, i: 0 }; S.round = 1; return quiTurn(S, now);
-      }
+      if (S.game === "qui" && S.opts.teams) mix(S.players.map((p) => p.id)).forEach((id, i) => (P(S, id).team = i % 2));
       return NEXT[S.game](S, now);
     }
   }
   if (S.paused || a.step !== S.step) return;
-  if (t === "next" && S.phase === "reveal" && (host || (S.game === "qui" && me.id === d.who))) return NEXT[S.game](S, now);
+  if (t === "next" && S.phase === "reveal" && host) return NEXT[S.game](S, now);
   if (t === "force" && host) { S.endAt = now; return void tick(S, now); }
   if (S.game === "qui" && S.phase === "ask") {
-    if (t === "found" && (me.id !== d.who || (host && P(S, d.who).bot))) return quiDone(S, true, me.name, now);
-    if (t === "giveup" && (me.id === d.who || host)) return quiDone(S, false, null, now);
-    // le joueur peut aussi proposer lui-même un nom : personne ne reste bloqué
-    if (t === "guess" && me.id === d.who) { if (same(a.v, d.secret)) return quiDone(S, true, me.name, now); if (clean(a.v, 30)) d.miss++; return; }
+    // un autre joueur valide à voix haute, ou le joueur écrit le nom lui-même
+    if (t === "found" && a.id !== me.id) quiFound(S, a.id, now);
+    if (t === "giveup" && d.secrets[me.id] !== undefined && d.done[me.id] === undefined) d.done[me.id] = 0;
+    if (t === "guess" && d.done[me.id] === undefined) { if (same(a.v, d.secrets[me.id])) quiFound(S, me.id, now); else if (clean(a.v, 30)) d.miss[me.id] = (d.miss[me.id] || 0) + 1; }
   }
   if (S.game === "menteur") {
     if (t === "answer" && S.phase === "write" && d.ids.includes(me.id)) { const v = clean(a.v, 60); if (v) d.ans[me.id] = v; }
@@ -232,7 +227,11 @@ export function view(S, me, now = Date.now()) {
     left: S.endAt ? Math.max(0, S.endAt - (S.paused || now)) : 0, teamPts: S.teamPts, min: MIN[g],
     players: S.players.map((p) => ({ id: p.id, name: p.name, u: p.u, pts: p.pts, team: p.team, bot: p.bot, on: p.bot || now - p.seen < AWAY })) };
   if (S.phase === "lobby" || S.phase === "end") return v;
-  if (g === "qui") { v.who = d.who; if (reveal) { v.secret = d.secret; v.result = d.result; } else { if (me.id !== d.who) v.secret = d.secret; v.miss = d.miss; } }
+  if (g === "qui") {
+    v.done = d.done; v.miss = d.miss[me.id] || 0; v.playing = d.secrets[me.id] !== undefined;
+    // le sien reste caché tant qu'on n'a pas fini
+    v.secrets = Object.fromEntries(Object.entries(d.secrets).filter(([id]) => reveal || id !== me.id || d.done[id] !== undefined));
+  }
   if (g === "menteur") {
     v.q = d.q; v.playing = d.ids.includes(me.id); v.liarMe = me.id === d.liar;
     v.done = Object.keys(S.phase === "write" ? d.ans : d.votes); v.mine = S.phase === "write" ? d.ans[me.id] : d.votes[me.id];

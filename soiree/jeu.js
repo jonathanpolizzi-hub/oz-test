@@ -4,8 +4,8 @@ const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){ret
 const COL=['#ff9500','#007aff','#af52de','#34c759','#ff2d55','#5ac8fa','#ff3b30','#5856d6'],TEAM=['🟠 Orange','🟣 Violets'];
 const onoff=[[false,'Non'],[true,'Oui']],secs=a=>a.map(x=>[x,x+' s']),nbs=a=>a.map(x=>[x,String(x)]);
 const GAMES={
-qui:{name:'Qui suis-je ?',icon:'❓',opts:[['cat','Catégorie',[['tout','🎲 Tout'],['celebrites','⭐ Stars'],['cinema','🎬 Cinéma'],['musique','🎵 Musique'],['sport','⚽ Sport'],['fictifs','🦸 Héros'],['objets','☂️ Objets'],['animaux','🦒 Animaux']]],['level','Niveau',[[0,'Facile'],[1,'Difficile']]],['du','⏳',secs([60,90,120])],['rounds','Tours',nbs([1,2,3])],['teams','En équipes',onoff]],
- rules:[['👀','Les autres voient qui tu es, pas toi'],['🙋','Pose des questions'],['👍','Ils répondent oui ou non'],['🏆','Trouve vite : plus de points']]},
+qui:{name:'Qui suis-je ?',icon:'❓',opts:[['cat','Catégorie',[['tout','🎲 Tout'],['celebrites','⭐ Stars'],['cinema','🎬 Cinéma'],['musique','🎵 Musique'],['sport','⚽ Sport'],['fictifs','🦸 Héros'],['objets','☂️ Objets'],['animaux','🦒 Animaux']]],['level','Niveau',[[0,'Facile'],[1,'Difficile']]],['du','⏳',[[120,'2 min'],[180,'3 min'],[300,'5 min']]],['rounds','Manches',nbs([1,3,5])],['teams','En équipes',onoff]],
+ rules:[['🎭','Chacun a un personnage'],['👀','Tu vois ceux des autres, pas le tien'],['🙋','Pose des questions : oui ou non'],['🏆','Trouve vite : plus de points']]},
 menteur:{name:'Le menteur',icon:'🤥',opts:[['du','⏳',secs([45,60,90])],['rounds','Manches',nbs([3,5,10])]],
  rules:[['🙋','Une question sur toi'],['🤥','Un seul joueur invente'],['👉','Votez : qui ment ?'],['🏆','Trouvé : 1 point. Sinon le menteur gagne']]},
 intrus:{name:'L’intrus',icon:'🕵️',opts:[['level','Niveau',[['facile','Facile'],['difficile','Difficile']]],['rounds','Manches',nbs([3,5,8])],['du','⏳',secs([30,45,60])],['many','2 intrus à 7 joueurs',onoff],['guess','L’intrus devine le mot',onoff]],
@@ -19,8 +19,10 @@ document.title=GAMES[G].name;
 const title='<h1>'+GAMES[G].name+'</h1>';
 const rules=()=>'<div class="how">'+GAMES[G].rules.map(r=>'<p><i>'+r[0]+'</i>'+r[1]+'</p>').join('')+'</div>';
 const img=(n,cls)=>'<img class="art '+(cls||'')+'" src="img/'+n+'.png" alt="">';
-function setup(){const d={qui:{cat:'tout',level:0,du:90,rounds:2,teams:false},menteur:{du:60,rounds:5},intrus:{level:'facile',rounds:3,du:30,many:true,guess:false},prefere:{cat:'tout',rounds:10,du:30,points:false}}[G];chosen={...d,...chosen}}
+function setup(){const d={qui:{cat:'tout',level:0,du:180,rounds:3,teams:false},menteur:{du:60,rounds:5},intrus:{level:'facile',rounds:3,du:30,many:true,guess:false},prefere:{cat:'tout',rounds:10,du:30,points:false}}[G];chosen={...d,...chosen}}
 setup();
+// d'anciens réglages gardés sur le téléphone ne doivent pas rester
+for(const[k,,vals]of GAMES[G].opts)if(!vals.some(v=>v[0]===chosen[k]))chosen[k]=vals[0][0];
 function paint(html){const open=[...document.querySelectorAll('#body details')].map(d=>d.open),typed=$('in')?.value,focus=document.activeElement?.id==='in';
  $('body').innerHTML=html;document.querySelectorAll('#body details').forEach((d,i)=>d.open=!!open[i]);
  if($('in')&&typed!==undefined&&$('in').dataset.k===paint.k){$('in').value=typed;if(focus)$('in').focus()}paint.k=$('in')?.dataset.k}
@@ -62,10 +64,15 @@ const spect=()=>'<div class="emo">👀</div><p class="say">Bientôt à toi</p>';
 const who=(id,word)=>'<div class="who pop">'+av(id,'','xl')+(word?'<p class="say">'+word+'</p>':'')+'</div>';
 const field=(k,ph,max,act)=>'<input id="in" data-k="'+k+'" maxlength="'+max+'" placeholder="'+ph+'" enterkeyhint="send"><button class="green big" data-do="'+act+'">✓</button>';
 const VIEWS={
-qui(){const me=V.who===V.me;
- if(V.phase==='reveal'){const r=V.result;return who(V.who,r.found?'Trouvé !':'Raté')+'<div class="card">'+esc(V.secret)+'</div>'+scores(r.found?{[V.who]:r.pts}:null)+nextBtn(me)}
- if(me)return img('secret')+'<p class="huge">Qui es-tu ?</p>'+(V.miss?'<p class="say pop">❌ Essaie encore</p>':'<p class="say">🗣️ Pose tes questions</p>')+field('who'+V.round+'-'+V.miss,'Je suis…',30,'guess')+'<button class="small" data-t="giveup">⏭ Passer</button>';
- return who(V.who)+'<div class="card word pop">'+esc(V.secret)+'</div><button class="green big" data-t="found">✓</button>'+skip('giveup')},
+qui(){const ids=Object.keys(V.secrets),reveal=V.phase==='reveal',mine=V.done[V.me];
+ const line=(id,end)=>'<div class="perso">'+av(id)+'<b>'+esc(V.secrets[id])+'</b>'+end+'</div>';
+ const mark=id=>V.done[id]===undefined?'<em></em>':'<em>'+(V.done[id]?'+'+V.done[id]:'❌')+'</em>';
+ if(reveal)return ids.map(id=>line(id,mark(id))).join('')+scores(Object.fromEntries(Object.entries(V.done).filter(x=>x[1])))+nextBtn();
+ let top;
+ if(!V.playing)top=spect();
+ else if(mine===undefined)top='<p class="huge">Qui es-tu ?</p>'+(V.miss?'<p class="say pop">❌ Essaie encore</p>':'')+field('who'+V.round+'-'+V.miss,'Je suis…',30,'guess')+'<button class="small" data-t="giveup">🙊 Je ne trouve pas</button>';
+ else top=who(V.me,mine?'Trouvé ! +'+mine:'Raté')+'<div class="card">'+esc(V.secrets[V.me])+'</div>';
+ return top+ids.filter(id=>id!==V.me).map(id=>line(id,V.done[id]===undefined?'<button class="ok" data-t="found" data-v="'+id+'" aria-label="Trouvé">✓</button>':mark(id))).join('')+skip()},
 menteur(){const q='<p class="q">'+esc(V.q)+'</p>';
  if(V.phase==='write'){if(!V.playing)return q+spect();
   const role=V.mine?'':V.liarMe?img('menteur')+'<p class="huge red">Mens !</p>':img('crayon')+'<p class="huge vrai">Dis vrai !</p>';
@@ -103,12 +110,12 @@ let S=null;
 function clock(){const c=$('clock');if(!c||!V)return;const left=V.paused?V.left:Math.max(0,endAt-Date.now());
  const total=(V.phase==='guess'?45:G==='intrus'&&V.phase==='vote'?60:V.opts.du)*1000;
  c.firstChild.style.width=Math.min(100,left/total*100)+'%';c.classList.toggle('hurry',left<10000);if(!left&&V.left&&!V.paused)poll()}
-function panel(){const host=isHost();const durations={qui:[60,90,120],menteur:[45,60,90],intrus:[30,45,60],prefere:[30,45,60]}[G];
+function panel(){const host=isHost();const durations={qui:[120,180,300],menteur:[45,60,90],intrus:[30,45,60],prefere:[30,45,60]}[G];
  const live=!['lobby','end','reveal'].includes(V.phase);
  const h='<div class="avs">'+V.players.map(p=>host&&p.id!==V.me?'<button class="plain" data-rm="'+p.id+'">'+av(p.id,'✕')+'</button>':av(p.id)).join('')+'</div>'+
- (live&&G==='qui'&&(host||V.who===V.me)?'<button data-t="giveup">⏭ Passer</button>':'')+
+ 
  (live&&host&&G==='intrus'&&V.phase==='clue'?'<button data-t="said">⏭ Au suivant</button>':'')+
- (live&&host&&G!=='qui'&&V.phase!=='clue'?'<button data-t="force">⏭ Continuer</button>':'')+wa()+
+ (live&&host&&V.phase!=='clue'?'<button data-t="force">⏭ Continuer</button>':'')+wa()+
  (host&&V.phase!=='lobby'&&V.phase!=='end'?'<div class="opt">'+durations.map(d=>'<button data-du="'+d+'" class="'+(V.opts.du===d?'on':'')+'">⏳ '+d+'</button>').join('')+'</div><button data-t="pause">⏸ Pause</button><button data-stop style="color:#ff3b30">⏹ Finir</button>':'')+
  '<button data-do="help">❓ Règles</button><button data-do="quit" style="color:#ff3b30">🚪 Quitter</button><button class="go big" data-close>✓</button>';
  if(panel.last!==h){$('panel').innerHTML=h;panel.last=h}}
@@ -127,7 +134,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(d.du)return send('du',+d.du);
  if('stop' in d)return twoTap(b,'Sûr ?',()=>{$('panel').hidden=true;send('stop')});
  if(b.id==='resume')return send('pause');
- if(d.t){if(b.closest('#panel'))$('panel').hidden=true;send(d.t,d.v===undefined?undefined:(G==='prefere'?+d.v:d.v))}});
+ if(d.t){if(b.closest('#panel'))$('panel').hidden=true;
+  // ✓ sur un autre joueur : deux touches, pour ne pas valider par erreur
+  if(d.t==='found')return twoTap(b,'?',()=>send('found',undefined,d.v));
+  send(d.t,d.v===undefined?undefined:(G==='prefere'?+d.v:d.v))}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='in')document.querySelector('[data-do="answer"],[data-do="guess"],[data-do="join"],[data-do="create"]')?.click()});
 setInterval(clock,250);setInterval(()=>{if(!document.hidden)poll()},1500);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
