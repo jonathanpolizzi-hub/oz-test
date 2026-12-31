@@ -19,10 +19,9 @@ document.title=GAMES[G].name;
 const title='<h1>'+GAMES[G].name+'</h1>';
 const rules=()=>'<div class="how">'+GAMES[G].rules.map(r=>'<p><i>'+r[0]+'</i>'+r[1]+'</p>').join('')+'</div>';
 const img=(n,cls)=>'<img class="art '+(cls||'')+'" src="img/'+n+'.png" alt="">';
-function setup(){const d={qui:{cat:'tout',level:0,du:180,rounds:3,teams:false},menteur:{du:60,rounds:5},intrus:{level:'facile',rounds:3,du:30,many:true,guess:false},prefere:{cat:'tout',rounds:10,du:30,points:false}}[G];chosen={...d,...chosen}}
+function setup(){const d={qui:{cat:'tout',level:0,du:180,rounds:3,teams:false},menteur:{du:60,rounds:5},intrus:{level:'facile',rounds:3,du:30,many:true,guess:false},prefere:{cat:'tout',rounds:10,du:30,points:false}}[G];// un ancien réglage gardé sur le téléphone et qui n'existe plus reprend la valeur normale
+ for(const[k,,vals]of GAMES[G].opts)if(!vals.some(v=>v[0]===chosen[k]))delete chosen[k];chosen={...d,...chosen}}
 setup();
-// d'anciens réglages gardés sur le téléphone ne doivent pas rester
-for(const[k,,vals]of GAMES[G].opts)if(!vals.some(v=>v[0]===chosen[k]))chosen[k]=vals[0][0];
 function paint(html){const open=[...document.querySelectorAll('#body details')].map(d=>d.open),typed=$('in')?.value,focus=document.activeElement?.id==='in';
  $('body').innerHTML=html;document.querySelectorAll('#body details').forEach((d,i)=>d.open=!!open[i]);
  if($('in')&&typed!==undefined&&$('in').dataset.k===paint.k){$('in').value=typed;if(focus)$('in').focus()}paint.k=$('in')?.dataset.k}
