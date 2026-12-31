@@ -18,7 +18,7 @@ button:disabled{opacity:.4}
 #msg{min-height:30px;font-size:19px;font-weight:600;margin:10px 0}
 #buz{width:230px;height:230px;border-radius:50%;margin:14px auto 30px;display:block;font-size:40px;font-weight:800;color:#fff;background:radial-gradient(circle at 35% 28%,#ffb199,#ff3b6b 55%,#d6247a);box-shadow:0 0 0 14px #ff3b6b1c,0 22px 45px #ff3b6b66}
 #buz:disabled{filter:grayscale(.7);opacity:.45}
-#go,#start{background:#007aff;color:#fff}
+#go,#start{background:#d9b45b;color:#1a1305}
 #val{display:flex;position:fixed;inset:0;max-width:none;z-index:2;flex-direction:column;justify-content:center;align-items:center;padding:24px;background:linear-gradient(170deg,#ffe3d3,#f8eaff 55%,#dfe9ff)}
 #big{width:150px;height:150px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:68px;font-weight:700;border:6px solid #fff;box-shadow:0 20px 45px #0003;animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
 @keyframes pop{from{transform:scale(.3);opacity:0}}
@@ -31,7 +31,7 @@ input{width:100%;border:0;border-radius:16px;padding:14px;font-size:17px;text-al
 .card{background:#ffffffc8;border-radius:22px;padding:14px;margin:12px 0;box-shadow:0 6px 20px #0000000d}
 #qr{width:180px;margin:10px auto}#qr img,#qr canvas{width:180px!important;height:180px!important}
 a.wa{display:block;border-radius:999px;padding:15px;font-weight:600;background:#25d366;color:#fff;text-decoration:none;margin-bottom:10px}
-.blue,#go{background:#007aff;color:#fff}
+.blue,#go{background:#d9b45b;color:#1a1305}
 #val[hidden]{display:none!important}
 </style></head><body>
 <h1>La Grande Soirée</h1><small id="net">Connexion…</small>
@@ -49,7 +49,7 @@ a.wa{display:block;border-radius:999px;padding:15px;font-weight:600;background:#
 <button id="go" class="blue">Lancer la manche</button>
 <button id="un" style="display:block;width:auto;margin:10px auto 0;padding:7px 14px;font-size:13px;font-weight:500">↩ Annuler la dernière réponse</button>
 <div id="val"><div id="big"></div><h2 id="name"></h2><p>a buzzé en premier !<br>Écoutez sa réponse.</p><div class="btns" id="vb"><button id="ok">✓ Point</button><button id="ko">✕ Pas de point</button></div><p id="vt" style="margin-top:14px"></p></div></div>
-<button id="quit" hidden style="background:none;box-shadow:none;color:#007aff;margin-top:10px">Retour à l'accueil</button>
+<button id="quit" hidden style="background:none;box-shadow:none;color:#7a5c14;margin-top:10px">Retour à l'accueil</button>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
