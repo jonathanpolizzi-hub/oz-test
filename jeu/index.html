@@ -391,7 +391,7 @@ wiz();
 let pals=null,asked={},palsAt=0;
 const safeName=t=>String(t??'').replace(/[<>&"']/g,'');
 function drawPals(){const box=$('pals');if(!box)return;
- box.innerHTML=pals&&pals.friends.length?'<p style="font-weight:700;margin-bottom:8px">Inviter un ami</p>'+pals.friends.map(f=>'<button type="button" data-pal="'+f.id+'">'+(asked[f.id]===T?.code?'✅ Invité : ':'👤 ')+safeName(f.name)+(f.notif?' 🔔':'')+'</button>').join(''):'<a href="amis.html" style="display:block;color:inherit;margin-bottom:12px">👥 Ajouter des amis pour les inviter d’une touche</a>';
+ box.innerHTML=pals&&pals.friends.length?'<p style="font-weight:700;margin-bottom:8px">Inviter un ami</p>'+pals.friends.map(f=>'<button type="button" data-pal="'+f.id+'">'+(T?.code&&asked[f.id]===T.code?'✅ Invité : ':'👤 ')+safeName(f.name)+(f.notif?' 🔔':'')+'</button>').join(''):'<a href="amis.html" style="display:block;color:inherit;margin-bottom:12px">👥 Ajouter des amis pour les inviter d’une touche</a>';
  const inv=(pals?.invites||[]).map(i=>'<button type="button" class="blue big" data-join="'+i.table+'" data-from="'+i.from+'">🃏 '+safeName(i.name)+' t’invite : jouer</button>').join('');
  if($('invites').innerHTML!==inv)$('invites').innerHTML=inv}
 async function loadPals(){if(!AMIS.get())return drawPals();if(Date.now()-palsAt<5000)return;palsAt=Date.now();const d=await AMIS.act('me');if(!d.error){pals=d;AMIS.ring(d.vapid,false)}drawPals()}
