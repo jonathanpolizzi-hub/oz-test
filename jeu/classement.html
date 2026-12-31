@@ -19,7 +19,7 @@ body[data-view=accueil] [data-v]:not([data-v~=accueil]),body[data-view=comptes] 
 <div id="ex" class="ex" data-v="accueil comptes classement" hidden>Exemple avec des joueurs fictifs</div>
 
 <div data-v="accueil">
-<a class="big" id="resume" href="./#jouer" style="background:#ff9f0a" hidden>▶️ Reprendre la partie</a>
+<a class="big" id="resume" href="./#jouer" style="background:#ff9f0a" hidden>▶️ Mes parties en cours</a>
 <a class="big" href="./#jouer">🃏 Nouvelle partie</a>
 <div class="p" id="dash"></div>
 </div>
@@ -88,7 +88,7 @@ function drawDash(list){const G=list.filter(g=>!g.pay),t={};G.forEach(g=>g.p.for
   (top?row('🏆','En tête',esc(top[0])+' · '+sign(top[1])+' pts','classement','Voir'):'')+
   (last?row('🕘','Dernière partie, '+new Date(last.id).toLocaleDateString('fr-FR',{day:'numeric',month:'long'}),last.p.map(p=>esc(p.n)+' '+sign(p.s)).join(', '),'classement','Voir'):'')}
 function drawAccounts(list,ex){shown=ex;const bal=PC.balances(list),pays=list.filter(g=>g.pay).sort((a,b)=>b.id-a.id);
- $('acc').hidden=!bal.length;$('nodebt').hidden=!!bal.length;lines=PC.debts(bal,1);drawDash(list);$('resume').hidden=!PC.get('pcj-live',null);if(!bal.length)return;
+ $('acc').hidden=!bal.length;$('nodebt').hidden=!!bal.length;lines=PC.debts(bal,1);drawDash(list);$('resume').hidden=!PC.get('pcj-tables',[]).length&&!PC.get('pcj-live',null);if(!bal.length)return;
  $('debts').innerHTML=lines.length?lines.map((d,i)=>'<div class="l"><div><b>'+esc(d.from)+' → '+esc(d.to)+'</b>doit '+PC.euro(d.c)+'</div><button data-i="'+i+'" style="width:auto;margin:0;padding:8px 14px;font-size:14px">Régler</button></div>').join(''):'<p>✅ Tout est soldé.</p>';
  const names=bal.map(b=>b.n).sort((a,b)=>a.localeCompare(b)),a=$('pfrom').value,b=$('pto').value,opts=(first,v)=>'<option value="">'+first+'</option>'+names.map(n=>'<option'+(n===v?' selected':'')+'>'+esc(n)+'</option>').join('');
  $('pfrom').innerHTML=opts('Qui a payé ?',a);$('pto').innerHTML=opts('À qui ?',b);

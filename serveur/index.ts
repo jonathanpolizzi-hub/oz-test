@@ -43,10 +43,14 @@ async function saveInGroup(code, id, make) {
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "apikey,authorization,content-type", "Access-Control-Allow-Methods": "POST,GET,OPTIONS" };
 const out = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 function view(T, i) {
-  if (!T.G) return { t: "lobby", host: i === 0, names: T.players.map((p) => p.name), bots: T.players.map((p) => !!p.bot), pv: T.pv, gr: T.gr };
+  if (!T.G) return { t: "lobby", host: i === 0, names: T.players.map((p) => p.name), n: T.n || 3, bots: T.players.map((p) => !!p.bot), pv: T.pv, gr: T.gr };
   E.setG(T.G);
   const cur = T.G.cur;
   return { ...E.viewOf(i), gr: T.gr, host: i === 0, bot: cur !== null && !!T.G.P[cur].bot };
+}
+function begin(T) {
+  T.G = { id: Date.now(), rounds: 0, mode: T.mode, rs: T.rs, nb: T.nb, pv: T.pv, P: T.players.map((p) => ({ name: p.name, bot: !!p.bot, score: 0, f: null })) };
+  E.setG(T.G); E.newRound();
 }
 // renvoie vrai si la table a changé
 function act(T, b, i) {
@@ -54,11 +58,11 @@ function act(T, b, i) {
   const G = T.G, host = i === 0;
   if (b.a === "addbot" && host && !G && T.players.length < 3) {
     T.players.push({ name: ["Léa", "Max"].find((n) => !T.players.some((p) => p.name === n)) || "Bot", bot: true });
+    if (T.players.length >= (T.n || 3)) begin(T);
     return true;
   }
   if (b.a === "start" && host && !G && T.players.length > 1) {
-    T.G = { id: Date.now(), rounds: 0, mode: T.mode, rs: T.rs, nb: T.nb, pv: T.pv, P: T.players.map((p) => ({ name: p.name, bot: !!p.bot, score: 0, f: null })) };
-    E.setG(T.G); E.newRound(); return true;
+    begin(T); return true;
   }
   if (b.a === "put" && G && b.round === G.rounds) return E.submit(i, b.put);
   if (b.a === "tick" && G && !G.done && G.cur !== null && G.cur === b.cur && G.P[G.cur].bot) { E.botTurn(); return true; }
@@ -91,7 +95,8 @@ Deno.serve(async (req) => {
       return out({ ok: await saveInGroup(gcode(b.g), game.id, () => game) });
     }
     if (b.a === "create") {
-      await tables().delete().lt("updated_at", new Date(Date.now() - 864e5).toISOString());
+      // une partie en attente est gardée 7 jours après le dernier coup
+      await tables().delete().lt("updated_at", new Date(Date.now() - 7 * 864e5).toISOString());
       const { count } = await tables().select("code", { count: "exact", head: true });
       if (count > 300) return out({ error: "complet" }, 429);
       const me = { id: E.newId(), key: E.newId(24), name: E.clean(b.name) || "Hôte" };
@@ -100,7 +105,7 @@ Deno.serve(async (req) => {
         const { data: row } = await groups().select("name").eq("code", gcode(b.g)).maybeSingle();
         if (row) gr = { c: gcode(b.g), n: row.name };
       }
-      const code = E.newId(6), T = { gr, mode: [0, 1, 2].includes(b.mode) ? b.mode : 1, rs: b.rs === 0 ? 0 : 1, nb: !!b.nb, pv: Number.isInteger(b.pv) && b.pv > 0 && b.pv <= 100000 ? b.pv : 0, players: [me], G: null };
+      const code = E.newId(6), T = { gr, mode: [0, 1, 2].includes(b.mode) ? b.mode : 1, rs: b.rs === 0 ? 0 : 1, nb: !!b.nb, pv: Number.isInteger(b.pv) && b.pv > 0 && b.pv <= 100000 ? b.pv : 0, n: b.n === 3 ? 3 : 2, players: [me], G: null };
       const { error } = await tables().insert({ code, state: T, version: 1 });
       if (error) throw error;
       return out({ code, id: me.id, key: me.key, ver: 1, view: view(T, 0) });
@@ -117,6 +122,8 @@ Deno.serve(async (req) => {
         while (T.players.some((p) => p.name === name)) name = E.clean(b.name).slice(0, 10) + " " + n++;
         me = { id: E.newId(), key: E.newId(24), name };
         T.players.push(me); i = T.players.length - 1; changed = true;
+        // table complète : la partie s'ouvre tout de suite, sans attendre l'hôte
+        if (T.players.length >= (T.n || 3)) begin(T);
       }
       if (i < 0) return out({ error: "inconnu" }, 403);
       if (b.a === "end" && i === 0) { await tables().delete().eq("code", b.code); return out({ error: "gone", changed: true }); }
