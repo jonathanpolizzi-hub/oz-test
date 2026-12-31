@@ -54,6 +54,12 @@ body.playing #ok{min-height:60px}body.playing #hand{margin:6px 0}body.playing #m
 .tile b{font-size:52px;line-height:1}.tile small{display:block;font-size:15px;font-weight:500;opacity:.6}.tile:active{transform:scale(.96);background:#d9b45b}
 button.lien{background:none;box-shadow:none;color:var(--ink);opacity:.7;font-size:16px;min-height:44px;margin-top:12px}
 @keyframes pop{from{opacity:0;transform:translateY(16px)}}
+#aide{position:fixed;left:calc(50% - 20px);top:calc(6px + env(safe-area-inset-top));z-index:8;width:40px;min-height:40px;height:40px;margin:0;padding:0;border-radius:999px;background:none;box-shadow:none;color:var(--ink);opacity:.35;font-size:18px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body:not(.playing) #aide{display:none}
+#bareme{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:#000a;pointer-events:none}
+#bareme div{width:min(92vw,360px);background:#0f1d33;color:#fff;border:1px solid #ffffff33;border-radius:18px;padding:12px}
+#bareme table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.25}#bareme td,#bareme th{padding:3px 2px;text-align:center;border-top:1px solid #ffffff1f}#bareme td:first-child,#bareme th:first-child{text-align:left}
+#bareme p{font-size:12px;opacity:.75;margin-top:8px}
 </style></head><body>
 <h1>Poker chinois ♠</h1>
 <button id="theme" aria-label="Changer le plateau">🎨</button>
@@ -110,6 +116,8 @@ button.lien{background:none;box-shadow:none;color:var(--ink);opacity:.7;font-siz
 <button id="quit" style="margin-top:6px">Terminer la partie</button>
 </details>
 </div>
+<button id="aide" aria-label="Voir les points (rester appuyé)">♠</button>
+<div id="bareme" hidden></div>
 <script src="commun.js"></script>
 <script src="amis.js"></script><script src="nav.js"></script>
 <script>
@@ -366,6 +374,17 @@ async function drawMine(){const list=tables();if(!list.length){$('mine').innerHT
    state=v.t==='lobby'?'en attente d’un ami':v.done?'donne terminée':v.need>0?'▶️ à toi de jouer':'au tour de l’autre'}
   return'<a href="'+location.pathname+'?t='+code+'" style="display:block;text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:8px"><b>'+who+'</b><br><span style="font-size:14px">'+state+'</span></a>'}));
  const html=rows.join('');$('mine').innerHTML=html?'<p style="font-weight:700;margin-bottom:6px">Mes parties en cours ('+tables().length+'/'+MAX+')</p>'+html:''}
+// barème caché : visible tant que le doigt reste posé ; calculé avec la même règle que le jeu
+{const row=(t,h,m,b)=>'<tr><td>'+t+'</td><td>'+h+'</td><td>'+m+'</td><td>'+b+'</td></tr>';
+ const pairs=['6','7','8','9','10','V','D','R','A'].map((n,i)=>n+n+' = '+bonus([1,i+4],0)).join(' · ');
+ $('bareme').innerHTML='<div><table><tr><th>Points bonus</th><th>Haut</th><th>Milieu</th><th>Bas</th></tr>'
+  +[['Brelan',3],['Suite',4],['Couleur',5],['Full',6],['Carré',7],['Quinte flush',8]].map(([t,c])=>row(t,c===3?'voir ci-dessous':'–',bonus([c,8],1)||'–',bonus([c,8],2)||'–')).join('')
+  +row('Quinte royale','–',bonus([8,12],1),bonus([8,12],2))+'</table>'
+  +'<p><b>Paire en haut :</b> '+pairs+'</p><p><b>Brelan en haut :</b> 222 = '+bonus([3,0],0)+', puis +1 par rang, AAA = '+bonus([3,12],0)+'</p><p>1 point par ligne gagnée. Adversaire sauté : 6 points + tes bonus.</p></div>';
+ const a=$('aide'),show=v=>$('bareme').hidden=!v;
+ a.onpointerdown=e=>{e.preventDefault();try{a.setPointerCapture(e.pointerId)}catch(x){}show(true)};
+ ['pointerup','pointercancel','lostpointercapture','blur'].forEach(n=>a.addEventListener(n,()=>show(false)));
+ addEventListener('visibilitychange',()=>show(false));a.oncontextmenu=e=>e.preventDefault()}
 // création pas à pas : une question par écran
 let wz={step:0},wzBusy=false;
 const tile=(k,e,t,d)=>'<button type="button" class="tile" data-k="'+k+'"><b>'+e+'</b><span>'+t+(d?'<small>'+d+'</small>':'')+'</span></button>';
