@@ -56,8 +56,8 @@ function begin(T) {
 function act(T, b, i) {
   if (T.G) E.setG(T.G);
   const G = T.G, host = i === 0;
-  if (b.a === "addbot" && host && !G && T.players.length < 3) {
-    T.players.push({ name: ["Léa", "Max"].find((n) => !T.players.some((p) => p.name === n)) || "Bot", bot: true });
+  if (b.a === "addbot" && host && !G && T.players.length < 4) {
+    T.players.push({ name: ["Léa", "Max", "Zoé"].find((n) => !T.players.some((p) => p.name === n)) || "Bot", bot: true });
     if (T.players.length >= (T.n || 3)) begin(T);
     return true;
   }
@@ -105,7 +105,7 @@ Deno.serve(async (req) => {
         const { data: row } = await groups().select("name").eq("code", gcode(b.g)).maybeSingle();
         if (row) gr = { c: gcode(b.g), n: row.name };
       }
-      const code = E.newId(6), T = { gr, mode: [0, 1, 2].includes(b.mode) ? b.mode : 1, rs: b.rs === 0 ? 0 : 1, nb: !!b.nb, pv: Number.isInteger(b.pv) && b.pv > 0 && b.pv <= 100000 ? b.pv : 0, n: b.n === 3 ? 3 : 2, players: [me], G: null };
+      const code = E.newId(6), T = { gr, mode: [0, 1, 2].includes(b.mode) ? b.mode : 1, rs: b.rs === 0 ? 0 : 1, nb: !!b.nb, pv: Number.isInteger(b.pv) && b.pv > 0 && b.pv <= 100000 ? b.pv : 0, n: [3, 4].includes(b.n) ? b.n : 2, players: [me], G: null };
       const { error } = await tables().insert({ code, state: T, version: 1 });
       if (error) throw error;
       return out({ code, id: me.id, key: me.key, ver: 1, view: view(T, 0) });
@@ -117,7 +117,7 @@ Deno.serve(async (req) => {
       const T = row.state;
       let i = T.players.findIndex((p) => !p.bot && p.id === b.id && p.key === b.key), changed = false, me = null;
       if (b.a === "join" && i < 0) {
-        if (T.G || T.players.length >= 3) return out({ error: "full" });
+        if (T.G || T.players.length >= 4) return out({ error: "full" });
         let name = E.clean(b.name) || "Invité", n = 2;
         while (T.players.some((p) => p.name === name)) name = E.clean(b.name).slice(0, 10) + " " + n++;
         me = { id: E.newId(), key: E.newId(24), name };

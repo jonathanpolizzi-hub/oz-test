@@ -12,6 +12,14 @@ select,button,input,.wa{width:100%;font:inherit;font-size:16px;font-weight:700;b
 .wa{background:#25d366;color:#fff}.big{display:block;background:#d9b45b;color:#1a1305;font-size:19px;font-weight:700;border-radius:18px;padding:18px;margin-bottom:10px}
 body[data-view=accueil] [data-v]:not([data-v~=accueil]),body[data-view=comptes] [data-v]:not([data-v~=comptes]),body[data-view=classement] [data-v]:not([data-v~=classement]),body[data-view=groupes] [data-v]:not([data-v~=groupes]){display:none!important}
 [hidden]{display:none!important}.ex{color:#ffd60a;font-weight:700;margin-bottom:8px;font-size:14px}p{font-size:14px;line-height:1.5}
+#back{min-height:0!important}
+h1{font-size:28px;margin:10px 0 18px}
+select,button,input,.wa{min-height:56px;font-size:18px;border-radius:16px;margin-bottom:10px}
+.big{min-height:96px;display:flex;align-items:center;justify-content:center;font-size:26px;border-radius:24px}
+.tile{display:flex;align-items:center;justify-content:center;min-height:56px;border-radius:16px;background:#ffffff1f;color:#fff;font-weight:700;font-size:18px;margin-bottom:10px}
+.wa{display:flex;align-items:center;justify-content:center}
+#demo{background:none;color:#e6c474;box-shadow:none;min-height:44px;font-size:15px}
+summary{min-height:56px;padding:16px;border-radius:16px;background:#ffffff1f;font-weight:700;font-size:18px;margin-bottom:10px;list-style:none;cursor:pointer}
 </style></head><body>
 <h1 data-v="accueil">Poker chinois ♠</h1><h1 data-v="comptes">💶 Les comptes</h1><h1 data-v="classement">🏆 Classement</h1><h1 data-v="groupes">👥 Mes groupes</h1>
 <select id="group" aria-label="Quel groupe"></select>
@@ -20,15 +28,16 @@ body[data-view=accueil] [data-v]:not([data-v~=accueil]),body[data-view=comptes] 
 
 <div data-v="accueil">
 <a class="big" id="resume" href="./#jouer" style="background:#ff9f0a" hidden>▶️ Mes parties en cours</a>
-<a class="big" href="./#jouer">🃏 Nouvelle partie</a>
+<a class="big" href="./#jouer">🃏 Jouer</a>
 <div class="p" id="dash"></div>
+<a class="tile" href="#groupes">👥 Mes groupes</a>
 </div>
 
 <div data-v="comptes">
 <div id="nodebt" class="p" hidden><p>Aucun montant pour l’instant. Choisis une valeur du point en créant une partie.</p></div>
 <div id="acc" hidden>
 <div class="p"><h2>Qui doit quoi</h2><div id="debts"></div></div>
-<div class="p"><h2>Noter un remboursement</h2><select id="pfrom" aria-label="Qui a payé"></select><select id="pto" aria-label="À qui"></select><input id="pamt" inputmode="decimal" placeholder="Montant en €"><button id="pbtn" style="margin:0;background:#d9b45b;color:#1a1305">C’est payé</button><p id="pmsg" class="ex" style="margin:8px 0 0"></p></div>
+<details id="payd"><summary>Noter un remboursement</summary><select id="pfrom" aria-label="Qui a payé"></select><select id="pto" aria-label="À qui"></select><input id="pamt" inputmode="decimal" placeholder="Montant en €"><button id="pbtn" style="margin:0;background:#d9b45b;color:#1a1305">C’est payé</button><p id="pmsg" class="ex" style="margin:8px 0 0"></p></details>
 <div id="pays"></div></div></div>
 
 <div data-v="classement"><select id="season"></select><div id="out"></div>
@@ -56,7 +65,7 @@ const games=()=>cur?shared:PC.get('pcj-games',[]).filter(g=>g.src!=='test');
 function draw(){const real=games(),ex=demo,all=(ex?EXAMPLE:real).filter(g=>!g.pay);
  drawAccounts(ex?[...EXAMPLE,...exPays]:real,ex);
  const list=PC.groups(),g=list.find(x=>x.c===cur);
- $('group').innerHTML='<option value="">Toutes mes parties (ce téléphone)</option>'+list.map(x=>'<option value="'+x.c+'">Groupe : '+esc(x.n)+'</option>').join('');$('group').value=g?cur:'';
+ $('group').innerHTML='<option value="">Toutes mes parties (ce téléphone)</option>'+list.map(x=>'<option value="'+x.c+'">Groupe : '+esc(x.n)+'</option>').join('');$('group').value=g?cur:'';$('group').hidden=!list.length;$('note').hidden=!list.length;
  $('gbox').hidden=!g;$('note').dataset.v=g?'accueil comptes classement groupes':'accueil comptes classement';if(g){const link=location.origin+location.pathname+'?g='+g.c;$('gname').textContent='👥 '+g.n;$('gcode').textContent=g.c;
   $('ginv').href='https://wa.me/?text='+encodeURIComponent('Rejoins notre groupe de poker chinois « '+g.n+' » : '+link+' (code : '+g.c+')');$('gcopy').onclick=()=>navigator.clipboard?.writeText(link).then(()=>$('gcopy').textContent='Lien copié ✅')}
  $('note').textContent=g?'Historique partagé : tous les membres voient les mêmes parties.':'Ces parties sont gardées sur ce téléphone seulement.';
@@ -65,7 +74,7 @@ function draw(){const real=games(),ex=demo,all=(ex?EXAMPLE:real).filter(g=>!g.pa
  if([...$('season').options].some(o=>o.value===prev))$('season').value=prev;
  const s=$('season').value,G=all.filter(g=>s==='all'||new Date(g.id).getFullYear()===+s);
  $('ex').hidden=!ex;$('demo').textContent=demo?'Revenir à nos parties':'Voir un exemple';
- const t={},duel={};let best=null;
+ const t={},duel={};let best=null;$('wa').hidden=!G.length;$('season').hidden=!G.length;
  const who=n=>t[n]||(t[n]={s:0,g:0,w:0,c:0}),paid=G.some(g=>g.pv);
  G.forEach(g=>{const top=Math.max(...g.p.map(p=>p.s));g.p.forEach(p=>{const x=who(p.n);x.s+=p.s;x.c+=p.s*(g.pv||0);x.g++;if(p.s===top&&top>0)x.w++});
   Object.values(g.rd||{}).forEach(r=>{r.d.forEach(([a,b,v])=>{(duel[a]||(duel[a]={}))[b]=((duel[a]||{})[b]||0)+v;(duel[b]||(duel[b]={}))[a]=((duel[b]||{})[a]||0)-v});
@@ -83,7 +92,7 @@ let shown=false,lines=[];
 function drawDash(list){const G=list.filter(g=>!g.pay),t={};G.forEach(g=>g.p.forEach(p=>t[p.n]=(t[p.n]||0)+p.s));
  const top=Object.entries(t).sort((a,b)=>b[1]-a[1])[0],last=[...G].sort((a,b)=>b.id-a.id)[0],money=PC.balances(list).length;
  const row=(icon,small,big,to,label)=>'<div class="l"><span class="m">'+icon+'</span><div>'+small+'<b>'+big+'</b></div><a href="#'+to+'" style="font-weight:700">'+label+' ›</a></div>';
- $('dash').innerHTML=!G.length&&!money?'<p>Aucune partie pour l’instant. Touche « Nouvelle partie ».</p>':
+ $('dash').hidden=!G.length&&!money;$('dash').innerHTML=!G.length&&!money?'':
   (money?row('💶','À régler',lines.length?lines.slice(0,3).map(d=>esc(d.from)+' doit '+PC.euro(d.c)+' à '+esc(d.to)).join('<br>')+(lines.length>3?'<br>…':''):'Tout est soldé ✅','comptes','Régler'):'')+
   (top?row('🏆','En tête',esc(top[0])+' · '+sign(top[1])+' pts','classement','Voir'):'')+
   (last?row('🕘','Dernière partie, '+new Date(last.id).toLocaleDateString('fr-FR',{day:'numeric',month:'long'}),last.p.map(p=>esc(p.n)+' '+sign(p.s)).join(', '),'classement','Voir'):'')}
@@ -98,7 +107,7 @@ async function write(x){if(shown){exPays=exPays.filter(g=>g.id!==x.id);if(x.r)ex
  if(!cur){PC.savePay(x);return true}
  const c=cur,d=await PC.call({a:'gput',g:c,game:x});if(!d.ok){$('pmsg').textContent='Pas enregistré : serveur injoignable, réessaie.';return false}
  if(cur===c){shared=shared.filter(g=>g.id!==x.id);if(x.r)shared.unshift(x)}return true}
-$('debts').onclick=e=>{const i=e.target.closest('button')?.dataset.i;if(i==null)return;const d=lines[i];$('pfrom').value=d.from;$('pto').value=d.to;$('pamt').value=(d.c/100).toFixed(2).replace('.',',');$('pmsg').textContent='Vérifie le montant, puis « C’est payé ».';$('pamt').scrollIntoView({block:'center'})};
+$('debts').onclick=e=>{const i=e.target.closest('button')?.dataset.i;if(i==null)return;const d=lines[i];$('pfrom').value=d.from;$('pto').value=d.to;$('pamt').value=(d.c/100).toFixed(2).replace('.',',');$('payd').open=true;$('pmsg').textContent='Vérifie le montant, puis « C’est payé ».';$('pamt').scrollIntoView({block:'center'})};
 $('pbtn').onclick=async()=>{const from=$('pfrom').value,to=$('pto').value,c=Math.round(parseFloat($('pamt').value.replace(',','.'))*100);
  if(!from||!to||from===to||!(c>0&&c<=1000000)){$('pmsg').textContent='Choisis deux personnes différentes et un montant.';return}
  $('pbtn').disabled=true;const ok=await write({id:Date.now(),src:'paiement',r:1,p:[],pay:{from,to,c}});$('pbtn').disabled=false;if(!ok)return;
