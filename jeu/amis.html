@@ -25,7 +25,8 @@ function draw(){const a=$('app');
  if(AMIS.ios&&!AMIS.installed()&&!AMIS.get()&&!safari){a.innerHTML='<div class="card"><p><b>Installe d’abord le jeu</b></p><ol><li>Dans Safari, touche <b>Partager</b></li><li>Puis <b>Sur l’écran d’accueil</b></li><li>Ouvre le jeu avec sa nouvelle icône</li><li>Onglet <b>Amis</b></li></ol></div>'
   +(asked?'<div class="card"><p>Puis colle ce code d’ami :</p><p class="code">'+asked+'</p><button data-k="copyask">Copier le code</button></div>':'')+'<button data-k="safari">Continuer sans installer (sans notification)</button>';return}
  if(!AMIS.get()){let n='';try{n=esc(localStorage.getItem('pcj-n0')||'')}catch(e){}
-  a.innerHTML='<p>Ton prénom suffit : ni e-mail, ni mot de passe.</p><input id="name" placeholder="Ton prénom" maxlength="12" value="'+n+'"><button class="or" data-k="create">Créer mon compte</button>';return}
+  if(location.hash==='#connexion'){a.innerHTML='<h2>Retrouver mon compte</h2><input id="lname" placeholder="Ton prénom" maxlength="12"><input id="lpin" type="password" inputmode="numeric" maxlength="6" placeholder="Mon code secret (6 chiffres)"><button class="or" data-k="login">Me connecter</button><button data-k="new">Je n’ai pas de compte</button>'+(note?'<p class="card">'+note+'</p>':'');return}
+  a.innerHTML='<p>Ton prénom suffit : ni e-mail, ni mot de passe.</p><input id="name" placeholder="Ton prénom" maxlength="12" value="'+n+'"><button class="or" data-k="create">Créer mon compte</button><button data-k="has">J’ai déjà un compte</button>';return}
  if(!me){a.innerHTML='<p>Un instant…</p>';return}
  const ringing=AMIS.canRing()&&Notification.permission==='granted';
  a.innerHTML=(note?'<p class="card">'+note+'</p>':'')
@@ -34,11 +35,12 @@ function draw(){const a=$('app');
  +(ringing?'':AMIS.canRing()?'<button class="or" data-k="ring">🔔 Recevoir les invitations</button>':'<p class="card">Pour recevoir les notifications, installe le jeu sur l’écran d’accueil.</p>')
  +'<button'+(me.friends.length?'':' class="or"')+' data-k="share">➕ Envoyer mon lien d’ami</button>'
  +(me.friends.length?me.friends.map(f=>'<div class="friend"><span>'+esc(f.name)+'<small>'+(f.notif?'🔔 reçoit tes invitations':'🔕 pas encore de notification')+'</small></span><button data-del="'+f.id+'" data-n="'+esc(f.name)+'" aria-label="Retirer">✕</button></div>').join(''):'<p>Pas encore d’ami.</p>')
+ +'<div class="card"><p><b>'+(me.pin?'✅ Code secret choisi':'Retrouver mes parties ailleurs')+'</b></p><p>'+(me.pin?'Sur un autre appareil : « J’ai déjà un compte », prénom et code.':'Choisis un code secret de 6 chiffres.')+'</p><input id="pin" type="password" inputmode="numeric" maxlength="6" placeholder="'+(me.pin?'Nouveau code':'6 chiffres')+'"><button data-k="pin">Enregistrer le code</button></div>'
  +'<h2>On m’a envoyé un code</h2><input id="code" placeholder="Colle le code ou le lien" autocapitalize="off"><button data-k="add">Ajouter cet ami</button><p style="opacity:.6;font-size:14px">Mon code : <b>'+me.code+'</b></p>'}
 let askedName='';
 async function load(){if(!AMIS.get())return draw();const d=await AMIS.act('me');
  if(d.error){$('app').innerHTML='<p>Connexion impossible, réessaie.</p><button data-k="retry">Réessayer</button>';return}
- me=d;if(asked){const w=await AMIS.call({a:'who',code:asked});askedName=w.name&&asked!==me.code&&!me.friends.some(f=>f.name===w.name)?w.name:''}
+ me=d;AMIS.sync(d.seats);if(asked){const w=await AMIS.call({a:'who',code:asked});askedName=w.name&&asked!==me.code&&!me.friends.some(f=>f.name===w.name)?w.name:''}
  AMIS.ring(me.vapid,false);draw()}
 async function add(code){const d=await AMIS.act('add',{code});
  if(d.error){note=d.error==='toi'?'C’est ton propre code.':'Code inconnu, vérifie-le.'}else{me=d;note='✅ Ami ajouté.';askedName='';history.replaceState(null,'',location.pathname)}draw()}
@@ -46,6 +48,10 @@ $('app').onclick=async e=>{const b=e.target.closest('button');if(!b||b.disabled)
  if(b.dataset.join){await AMIS.act('seen',{from:b.dataset.from});location.href='./?t='+b.dataset.join;return}
  if(b.dataset.del){if(confirm('Retirer '+b.dataset.n+' de tes amis ?')){const d=await AMIS.act('remove',{friend:b.dataset.del});if(!d.error){me=d;note=''}draw()}return}
  if(k==='create'){const n=esc($('name').value).trim();if(!n)return $('name').focus();b.disabled=true;const d=await AMIS.register(n);if(d.error){b.disabled=false;alert('Connexion impossible, réessaie.')}else load()}
+ if(k==='has'){location.hash='connexion';note='';draw()}
+ if(k==='new'){location.hash='';note='';draw()}
+ if(k==='login'){const d=await AMIS.login($('lname').value.trim(),$('lpin').value);if(d.error){note=d.error==='bloque'?'Trop d’essais : réessaie dans 15 minutes.':d.error==='net'?'Connexion impossible, réessaie.':'Prénom ou code incorrect.';draw()}else{AMIS.sync(d.seats);location.href='./#jouer'}}
+ if(k==='pin'){const v=$('pin').value;if(!/^\d{6}$/.test(v)){note='Il faut exactement 6 chiffres.'}else{const d=await AMIS.act('setcode',{pin:v});if(d.error)note='Impossible, réessaie.';else{me=d;note='✅ Code enregistré.'}}draw()}
  if(k==='safari'){safari=true;draw()}
  if(k==='retry')load();
  if(k==='accept')add(asked);

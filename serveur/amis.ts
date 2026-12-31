@@ -31,8 +31,13 @@ async function profile(u) {
     db.from("poker_invites").select("frm,table_code,at").eq("dest", u.id).gte("at", since).order("at", { ascending: false }),
   ]);
   const ring = new Set((subs || []).map((s) => s.uid)), names = Object.fromEntries((friends || []).map((f) => [f.id, f.name]));
+  const week = new Date(Date.now() - 7 * 864e5).toISOString();
+  const [{ data: seats }, { data: own }] = await Promise.all([
+    db.from("poker_seats").select("code,pid,seat").eq("uid", u.id).gte("at", week),
+    db.from("poker_users").select("pin_hash").eq("id", u.id).maybeSingle(),
+  ]);
   return {
-    name: u.name, code: u.code, vapid: (await vapid()).pub,
+    seats: seats || [], pin: !!own?.pin_hash, name: u.name, code: u.code, vapid: (await vapid()).pub,
     friends: (friends || []).map((f) => ({ id: f.id, name: f.name, notif: ring.has(f.id) })).sort((x, y) => x.name.localeCompare(y.name)),
     invites: (invites || []).filter((i) => names[i.frm]).map((i) => ({ from: i.frm, name: names[i.frm], table: i.table_code })),
   };
@@ -52,12 +57,47 @@ Deno.serve(async (req) => {
       const { data } = await db.from("poker_users").select("name").eq("code", low(b.code)).maybeSingle();
       return out(data ? { name: data.name } : { error: "inconnu" });
     }
+    if (b.a === "login") {
+      const name = txt(b.name), who = name.toLowerCase(), pin = String(b.pin ?? "");
+      if (!name || !/^\d{6}$/.test(pin)) return out({ error: "refus" });
+      // 5 essais ratés pour un prénom : 15 minutes d'attente
+      // compteur tenu par la base : des essais envoyés en même temps sont tous comptés
+      const { data: n, error: err } = await db.rpc("poker_try", { p: who });
+      if (err) return out({ error: "serveur" });
+      if (n > 5) return out({ error: "bloque" });
+      const { data: list } = await db.from("poker_users").select("id,name,code,pin_hash").ilike("name", name.replace(/[%_\\]/g, "\\$&")).limit(50);
+      for (const u of list || []) {
+        if (u.pin_hash && u.pin_hash === (await hash(u.id + ":" + pin))) {
+          const key = random(32);
+          await db.from("poker_keys").insert({ uid: u.id, key_hash: await hash(key) });
+          await db.from("poker_tries").delete().eq("name", who);
+          return out({ id: u.id, key, ...(await profile(u)) });
+        }
+      }
+      return out({ error: "refus" });
+    }
     if (!isId(b.id)) return out({ error: "compte" });
     const { data: u } = await db.from("poker_users").select("id,name,code,key_hash").eq("id", b.id).maybeSingle();
-    if (!u || u.key_hash !== (await hash(String(b.key)))) return out({ error: "compte" });
+    if (!u) return out({ error: "compte" });
+    const given = await hash(String(b.key));
+    if (u.key_hash !== given) {
+      const { data: k } = await db.from("poker_keys").select("uid").eq("key_hash", given).eq("uid", u.id).maybeSingle();
+      if (!k) return out({ error: "compte" });
+    }
     if (b.a === "me") {
       const name = txt(b.name);
       if (name && name !== u.name) { await db.from("poker_users").update({ name }).eq("id", u.id); u.name = name; }
+    } else if (b.a === "setcode") {
+      const pin = String(b.pin ?? "");
+      if (!/^\d{6}$/.test(pin)) return out({ error: "code" });
+      await db.from("poker_users").update({ pin_hash: await hash(u.id + ":" + pin) }).eq("id", u.id);
+    } else if (b.a === "seat") {
+      const code = low(b.code);
+      if (code.length >= 4) await db.from("poker_seats").upsert({ uid: u.id, code, pid: String(b.pid).slice(0, 40), seat: String(b.seat).slice(0, 40), at: new Date().toISOString() });
+      return out({ ok: true });
+    } else if (b.a === "unseat") {
+      await db.from("poker_seats").delete().eq("uid", u.id).eq("code", low(b.code));
+      return out({ ok: true });
     } else if (b.a === "add") {
       const { data: f } = await db.from("poker_users").select("id").eq("code", low(b.code)).maybeSingle();
       if (!f) return out({ error: "inconnu" });

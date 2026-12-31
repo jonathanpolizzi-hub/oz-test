@@ -60,6 +60,7 @@ body:not(.playing) #aide{display:none}
 #bareme div{width:min(92vw,360px);background:#0f1d33;color:#fff;border:1px solid #ffffff33;border-radius:18px;padding:12px}
 #bareme table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.25}#bareme td,#bareme th{padding:3px 2px;text-align:center;border-top:1px solid #ffffff1f}#bareme td:first-child,#bareme th:first-child{text-align:left}
 #bareme p{font-size:12px;opacity:.75;margin-top:8px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:9px;margin-right:5px;background:#000;border:1px solid #fff9;vertical-align:1px}.dot.on{background:#30d158;border-color:#30d158}.dot.pause{background:#ff9f0a;border-color:#ff9f0a}
 </style></head><body>
 <h1>Poker chinois ♠</h1>
 <button id="theme" aria-label="Changer le plateau">🎨</button>
@@ -98,9 +99,9 @@ body:not(.playing) #aide{display:none}
 <button class="blue big" id="go">▶️ Jouer maintenant</button>
 <div id="pals"></div><div id="invbox"><a id="wa" target="_blank" rel="noopener">Envoyer par WhatsApp</a>
 <details><summary>QR code ou copier le lien</summary><div id="qr"></div><button id="copy">Copier le lien</button><p style="font-size:14px;margin-bottom:8px">Code de la table : <b id="tcode" style="font-size:20px;letter-spacing:2px"></b></p></details></div>
-<details><summary>Autres choix</summary><button id="hold1">⏸ Mettre en attente</button><button id="move1">📱 Continuer sur un autre appareil</button><button id="addbot">Ajouter un bot</button><button id="cancel">Annuler</button></details>
+<details><summary>Autres choix</summary><button id="addbot">Ajouter un bot</button><button id="cancel">Annuler</button></details>
 <p style="font-size:13px">🔒 Les cartes sont mélangées sur un serveur : personne à la table ne peut les voir.</p></div>
-<div id="mv" class="panel" hidden><p style="margin-bottom:8px"><b>Pour toi seulement</b> : ce code montre tes cartes. Scanne-le avec ton autre appareil.</p><div id="mvqr" style="display:flex;justify-content:center;background:#fff;padding:10px;border-radius:12px;width:220px;margin:0 auto 10px"></div><button id="mvcopy">Copier mon lien privé</button><button id="mvclose">Fermer</button></div>
+
 <div id="table" hidden>
 <div id="opp"></div>
 <div class="panel" id="me"></div>
@@ -111,8 +112,6 @@ body:not(.playing) #aide{display:none}
 <button class="blue big" id="next" hidden>Donne suivante</button>
 <div id="res" class="panel" hidden></div>
 <details><summary>Options de la partie</summary>
-<button id="hold2" style="margin-top:6px">⏸ Mettre en attente (mes parties)</button>
-<button id="move2">📱 Continuer sur un autre appareil</button>
 <button id="quit" style="margin-top:6px">Terminer la partie</button>
 </details>
 </div>
@@ -210,13 +209,13 @@ function viewOf(i){const me=G.P[i];return{t:'game',me:i,id:G.id,round:G.rounds,d
  wait:G.P.filter(p=>p.f&&!p.sub&&!p.off).map(p=>p.name),
  P:G.P.map((p,j)=>{let b=j===i&&p.pending?p.pending:p.board;
   if(j!==i&&!p.off&&!G.done&&(p.f||(me.f&&!me.off)))b=(p.f?[[],[],[]]:b).map((r,k)=>p.f?Array(CAP[k]).fill(-1):r.map(()=>-1));
-  return{name:p.name,off:p.off,score:p.score,fan:p.f?p.f.n:0,board:b}})}}
+  return{name:p.name,bot:!!p.bot,off:p.off,score:p.score,fan:p.f?p.f.n:0,board:b}})}}
 
 // ---------- affichage ----------
 function rowsHTML(p,mine){return [0,1,2].map(k=>{const cs=p.board[k],add=mine?put.filter(x=>x.k===k).map(x=>x.c):[];
  const h=cs.map(c=>c<0?'<div class="c back"></div>':face(c)).join('')+add.map(c=>face(c,'new drag')).join('')+'<div class="c empty"></div>'.repeat(Math.max(0,CAP[k]-cs.length-add.length));
  return '<div class="row'+(mine&&sel!=null&&cs.length+add.length<CAP[k]?' can':'')+'" data-k="'+k+'">'+h+'</div>'}).join('')}
-const title=(p,on)=>'<div class="who"><span>'+(on?'▶ ':'')+clean(p.name)+(p.fan?' ✨'+p.fan:'')+'</span><span>'+sign(p.score)+' pts'+(V.pv?' · '+PC.money(p.score*V.pv):'')+'</span></div>';
+const title=(p,on)=>'<div class="who"><span>'+(online&&!p.bot?dot(p.name):'')+(on?'▶ ':'')+clean(p.name)+(p.fan?' ✨'+p.fan:'')+'</span><span>'+sign(p.score)+' pts'+(V.pv?' · '+PC.money(p.score*V.pv):'')+'</span></div>';
 const left=()=>V.hand.filter(c=>!put.some(x=>x.c===c));
 function setView(v){V=v;document.body.classList.add('playing','nav-top');$('back').hidden=false;const key=v.id+':'+v.round+':'+v.hand.join();if(key!==vkey){vkey=key;put=[];sel=null}
  show([...HOME,'lobby','join'],false);$('table').hidden=false;if(v.done)remember();render()}
@@ -279,28 +278,37 @@ document.addEventListener('click',e=>{if(noClick){noClick=false;e.stopPropagatio
 // ---------- en ligne : le serveur mélange et distribue ----------
 const URL_SB='https://pypvwsoujoyjclnguphb.supabase.co',KEY='sb_publishable_A2gwINuR6XH0xa4kwJJt8w_Lu6JNIXw',FN=URL_SB+'/functions/v1/poker';
 let T=null,lastVer=0,pollT=null,tickT=null,ping=null,sb=null;
+// qui est là : vert = dans le jeu, orange = parti sur autre chose, noir = déconnecté
+let here={},myName='';
+const stateOf=n=>here[clean(n)]||'off',dot=n=>'<i class="dot '+stateOf(n)+'" data-who="'+clean(n)+'"></i>';
+const paintDots=()=>document.querySelectorAll('[data-who]').forEach(e=>e.className='dot '+stateOf(e.dataset.who));
+function track(){if(ping?.track&&myName)ping.track({n:myName,s:document.hidden?'pause':'on'})}
+function seeWho(){const s=ping.presenceState(),h={};Object.values(s).flat().forEach(x=>{const n=clean(x.n);if(h[n]!=='on')h[n]=x.s==='pause'?'pause':'on'});here=h;paintDots()}
+addEventListener('visibilitychange',track);
 const publish=()=>setView(viewOf(0));
 async function api(a,extra){const r=await fetch(FN,{method:'POST',headers:{'content-type':'application/json',apikey:KEY},body:JSON.stringify({a,...T,...extra})});return r.json()}
 async function act(a,extra){const code=T?.code;try{const d=await api(a,extra);if(!online||T?.code!==code)return d;if(d.changed)ping?.send({type:'broadcast',event:'ping',payload:{}});apply(d);return d}
  catch(e){$('msg').textContent='Connexion perdue, nouvel essai…';return{error:'net'}}}
 function gone(text){stop();document.body.classList.remove('playing');show([...HOME,'table','lobby'],false);$('join').hidden=false;$('jform').hidden=true;$('jmsg').innerHTML=text+'<br><br><a href="'+location.pathname+'" style="color:inherit">Retour à l’accueil</a>'}
 // les parties gardées sur cet appareil (3 au maximum)
-const MAX=3,tables=()=>load('pcj-tables',[]),keep=c=>{const l=tables();if(!l.includes(c))store('pcj-tables',[...l,c])},drop=c=>{store('pcj-tables',tables().filter(x=>x!==c));store('pcj-me-'+c,null)};
+const MAX=3,tables=()=>load('pcj-tables',[]),keep=c=>{const l=tables();if(!l.includes(c))store('pcj-tables',[...l,c])},drop=c=>{store('pcj-tables',tables().filter(x=>x!==c));store('pcj-me-'+c,null);if(AMIS.get())AMIS.act('unseat',{code:c})};
 function apply(d){if(d.error){if(d.error==='gone'||d.error==='inconnu'){if(T?.code)drop(T.code);gone('La partie est terminée.')}return}
  const v=d.view;if(v.gr)PC.addGroup(v.gr);if(d.ver<=lastVer)return;lastVer=d.ver;isGuest=!v.host;clearTimeout(tickT);
+ const mine=v.t==='lobby'?clean((()=>{try{return localStorage.getItem('pcj-n0')}catch(e){}})()||(v.host?v.names[0]:'')):clean(v.P[v.me].name);if(mine!==myName){myName=mine;track()}
  if(v.t==='lobby')return drawLobby(v);
  setView(v);
  if(v.bot){const cur=v.cur;tickT=setTimeout(function go(){act('tick',{cur}).then(d=>{if(online&&V&&V.bot&&V.cur===cur&&!d.changed)tickT=setTimeout(go,3000)})},v.host?800:2500)}}
 function listen(){online=true;keep(T.code);history.replaceState(null,'',location.pathname+'?t='+T.code);
  clearInterval(pollT);pollT=setInterval(()=>{if(!document.hidden)act('get')},3000);
- if(window.supabase){sb=sb||supabase.createClient(URL_SB,KEY);ping=sb.channel('pc-'+T.code);ping.on('broadcast',{event:'ping'},()=>act('get')).subscribe()}}
-function stop(){online=false;clearInterval(pollT);clearTimeout(tickT);if(sb)sb.removeAllChannels();ping=null;lastVer=0;V=null;T=null}
+ if(window.supabase){sb=sb||supabase.createClient(URL_SB,KEY);ping=sb.channel('pc-'+T.code);ping.on('broadcast',{event:'ping'},()=>act('get'));if(ping.presenceState)ping.on('presence',{event:'sync'},seeWho);ping.subscribe(st=>{if(st==='SUBSCRIBED')track()})}
+ if(T.key&&AMIS.get())AMIS.act('seat',{code:T.code,pid:T.id,seat:T.key})}
+function stop(){online=false;clearInterval(pollT);clearTimeout(tickT);if(sb)sb.removeAllChannels();ping=null;lastVer=0;V=null;T=null;here={};myName=''}
 function drawLobby(v){document.body.classList.remove('playing');show([...HOME,'table','join'],false);$('lobby').hidden=false;
  const link=location.origin+location.pathname+'?t='+T.code;
  if($('qr').dataset.c!==T.code){$('qr').dataset.c=T.code;$('qr').innerHTML='';if(window.QRCode)new QRCode($('qr'),{text:link,width:170,height:170});$('copy').textContent='Copier le lien'}
  $('tcode').textContent=T.code;$('wa').href='https://wa.me/?text='+encodeURIComponent('Viens jouer au poker chinois : '+link);
  $('copy').onclick=()=>navigator.clipboard?.writeText(link).then(()=>$('copy').textContent='Lien copié ✅');
- $('plist').innerHTML=v.names.map((n,i)=>'<p><b>'+clean(n)+'</b>'+(v.bots[i]?' (bot)':' ✅')+'</p>').join('')+(v.pv?'<p class="foul">1 point = '+PC.euro(v.pv)+'</p>':'')+(v.gr?'<p>👥 Groupe : <b>'+PC.text(v.gr.n)+'</b></p>':'');
+ $('plist').innerHTML=v.names.map((n,i)=>'<p>'+(v.bots[i]?'':dot(n))+'<b>'+clean(n)+'</b>'+(v.bots[i]?' (bot)':'')+'</p>').join('')+(v.pv?'<p class="foul">1 point = '+PC.euro(v.pv)+'</p>':'')+(v.gr?'<p>👥 Groupe : <b>'+PC.text(v.gr.n)+'</b></p>':'');
  const n=v.names.length,box=$('invbox');
  $('ltitle').textContent=v.host?(n<2?'Envoie le lien à tes amis':'Il manque '+((v.n||3)-n)+' joueur(s)'):'✅ Tu es à la table';
  const full=v.n||3;$('go').hidden=!v.host||n<2;$('go').disabled=n<2;$('go').textContent='▶️ Commencer à '+n+' sans attendre';
@@ -360,10 +368,7 @@ const old=load('pcj-live',null);if(old){if(load('pcj-me-'+old,null))keep(clean6(
 // lien privé reçu d'un autre appareil : on reprend la même place
 const mv=location.hash.match(/^#me=([a-z0-9]+)\.([a-z0-9]+)$/i);
 if(table&&mv){store('pcj-me-'+table,{code:table,id:mv[1],key:mv[2]});keep(table);history.replaceState(null,'',location.pathname+'?t='+table)}
-$('hold1').onclick=$('hold2').onclick=hold;
-$('move1').onclick=$('move2').onclick=()=>{const link=location.origin+location.pathname+'?t='+T.code+'#me='+T.id+'.'+T.key;$('mvqr').innerHTML='';if(window.QRCode)new QRCode($('mvqr'),{text:link,width:200,height:200});
- $('mvcopy').textContent='Copier mon lien privé';$('mvcopy').onclick=()=>navigator.clipboard?.writeText(link).then(()=>$('mvcopy').textContent='Lien copié ✅');$('mv').hidden=false;$('mv').scrollIntoView()};
-$('mvclose').onclick=()=>$('mv').hidden=true;
+
 async function drawMine(){const list=tables();if(!list.length){$('mine').innerHTML='';return}
  const rows=await Promise.all(list.map(async code=>{const me=load('pcj-me-'+code,null);if(!me?.key){drop(code);return''}
   const d=await fetch(FN,{method:'POST',headers:{'content-type':'application/json',apikey:KEY},body:JSON.stringify({a:'get',...me})}).then(r=>r.json()).catch(()=>null);
@@ -389,7 +394,7 @@ async function drawMine(){const list=tables();if(!list.length){$('mine').innerHT
 let wz={step:0},wzBusy=false;
 const tile=(k,e,t,d)=>'<button type="button" class="tile" data-k="'+k+'"><b>'+e+'</b><span>'+t+(d?'<small>'+d+'</small>':'')+'</span></button>';
 function wiz(){const n=clean($('n0').value),st=wz.step;let h='';
- if(!n&&!wz.named){h='<h2>Comment tu t’appelles ?</h2><input id="wname" placeholder="Ton prénom" maxlength="12"><button type="button" class="blue big" data-k="name">C’est parti</button>'}
+ if(!n&&!wz.named){h='<h2>Comment tu t’appelles ?</h2><input id="wname" placeholder="Ton prénom" maxlength="12"><button type="button" class="blue big" data-k="name">C’est parti</button><button type="button" class="lien" data-k="login">J’ai déjà un compte</button>'}
  else{h='<div class="dots">'+[0,1,2].map(i=>'<i class="'+(i===st?'on':'')+'"></i>').join('')+'</div>';
   if(st===0)h+='<h2>Salut '+n+' 👋<br>Tu joues avec qui ?</h2><div class="tiles">'+tile('friends','🥳','Mes amis','Chacun sur son téléphone')+tile('bots','🤖','L’ordinateur','Pour s’entraîner')+'</div><button type="button" class="lien" data-k="adv">⚙️ Réglages</button>';
   if(st===1)h+=wz.bots?'<h2>Contre combien ?</h2><div class="tiles">'+tile('n1','🤖','1 adversaire')+tile('n2','🤖','2 adversaires')+tile('n3','🤖','3 adversaires','On se repose chacun son tour')+'</div>'
@@ -399,6 +404,7 @@ function wiz(){const n=clean($('n0').value),st=wz.step;let h='';
  $('wiz').innerHTML=h}
 $('wiz').onclick=async e=>{const b=e.target.closest('[data-k]');if(!b||wzBusy)return;const k=b.dataset.k;
  if(k==='name'){const v=clean($('wname').value);if(!v)return $('wname').focus();$('n0').value=v;try{localStorage.setItem('pcj-n0',v)}catch(x){}wz.named=1}
+ else if(k==='login'){location.href='amis.html#connexion';return}
  else if(k==='adv'){$('setup').classList.toggle('adv');return}
  else if(k==='prev')wz.step--;
  else if(k==='friends'||k==='bots'){wz.bots=k==='bots';wz.step=1;$('setup').classList.remove('adv')}
@@ -414,7 +420,7 @@ function drawPals(){const box=$('pals');if(!box)return;
  if(box.dataset.h!==list){box.dataset.h=list;box.innerHTML=list}
  const inv=(pals?.invites||[]).map(i=>'<button type="button" class="blue big" data-join="'+i.table+'" data-from="'+i.from+'">🃏 '+safeName(i.name)+' t’invite : jouer</button>').join('');
  if($('invites').innerHTML!==inv)$('invites').innerHTML=inv}
-async function loadPals(){if(!AMIS.get())return drawPals();if(Date.now()-palsAt<5000)return;palsAt=Date.now();const d=await AMIS.act('me');if(!d.error){pals=d;AMIS.ring(d.vapid,false)}drawPals()}
+async function loadPals(){if(!AMIS.get())return drawPals();if(Date.now()-palsAt<5000)return;palsAt=Date.now();const d=await AMIS.act('me');if(!d.error){pals=d;AMIS.ring(d.vapid,false);if(AMIS.sync(d.seats))drawMine()}drawPals()}
 $('pals').onclick=async e=>{const b=e.target.closest('[data-pal]');if(!b||!T?.code)return;b.disabled=true;const d=await AMIS.act('invite',{friends:[b.dataset.pal],table:T.code});
  if(d.error){b.disabled=false;return alert('Invitation impossible, réessaie.')}asked[b.dataset.pal]=T.code;drawPals();
  if(!d.rung&&d.invited)alert('Invitation posée dans son jeu, mais sans notification sur son téléphone : préviens-le.')};

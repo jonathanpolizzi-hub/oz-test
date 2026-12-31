@@ -70,7 +70,7 @@ function viewOf(i){const me=G.P[i];return{t:'game',me:i,id:G.id,round:G.rounds,d
  wait:G.P.filter(p=>p.f&&!p.sub&&!p.off).map(p=>p.name),
  P:G.P.map((p,j)=>{let b=j===i&&p.pending?p.pending:p.board;
   if(j!==i&&!p.off&&!G.done&&(p.f||(me.f&&!me.off)))b=(p.f?[[],[],[]]:b).map((r,k)=>p.f?Array(CAP[k]).fill(-1):r.map(()=>-1));
-  return{name:p.name,off:p.off,score:p.score,fan:p.f?p.f.n:0,board:b}})}}
+  return{name:p.name,bot:!!p.bot,off:p.off,score:p.score,fan:p.f?p.f.n:0,board:b}})}}
 
 const HAND=(c,h)=>{const N=['2','3','4','5','6','7','8','9','10','Valet','Dame','Roi','As'],PL=['2','3','4','5','6','7','8','9','10','Valets','Dames','Rois','As'],de=(h===12?'d’':'de ')+PL[h];
  return['carte haute '+N[h],'paire '+de,'double paire','brelan '+de,'suite','couleur','full','carré '+de,h===12?'quinte flush royale':'quinte flush'][c]};
