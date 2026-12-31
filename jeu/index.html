@@ -23,7 +23,7 @@ button{font-weight:700}button:disabled{opacity:.4}.blue{background:#d9b45b;color
 .ghost{position:fixed;z-index:9;pointer-events:none;transform:scale(1.2)!important;box-shadow:0 12px 24px #000a}
 .row.over{background:#ffd60a88!important}.row.can{background:#ffd60a33}
 #hand{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;min-height:92px;margin:12px 0 8px}
-.foul{color:#ffb300}.turn{border:2px solid #ffd60a}
+.foul{color:#ffb300}.turn{border-color:#ffd60a!important;box-shadow:0 0 0 1px #ffd60a}
 #flist{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0}
 #flist button{width:auto;margin:0;padding:9px 14px}#flist button.on{background:#ffd60a}#flist button.x{padding:9px 11px;margin-left:-4px;background:#ffffffb0}
 .pair{display:flex;gap:4px}
@@ -42,7 +42,7 @@ summary{border:0;background:var(--panel);border-radius:16px;min-height:52px;padd
 #wa{display:flex;align-items:center;justify-content:center;min-height:76px;font-size:22px;border-radius:22px;margin-bottom:10px}
 #theme{min-height:40px;margin:0;font-size:18px;border-radius:999px}body:not(.playing) #theme{display:none}
 #back{min-height:0!important}
-body.playing h1{display:none}html body.playing.nav-top{padding-top:48px!important}body.playing #hand:empty{min-height:0;margin:0}
+body.playing h1{display:none}html body.playing.nav-top{padding-top:48px!important}body.playing #hand.fin:empty{min-height:0;margin:0}
 body.playing #ok{min-height:60px}body.playing #hand{margin:6px 0}body.playing #msg{margin:2px 0}
 #mine a{padding:16px!important;background:var(--panel);font-size:17px}
 .rest{padding:14px 4px;font-weight:700;opacity:.8}.seg button{padding:8px 4px}#opp{flex-wrap:wrap}.sit{width:100%;font-size:14px;font-weight:700;opacity:.8;margin-bottom:6px}#opp.stack{flex-direction:column;gap:0}#opp.stack .mini .c{width:40px;height:56px}
@@ -61,6 +61,7 @@ body:not(.playing) #aide{display:none}
 #bareme table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.25}#bareme td,#bareme th{padding:3px 2px;text-align:center;border-top:1px solid #ffffff1f}#bareme td:first-child,#bareme th:first-child{text-align:left}
 #bareme p{font-size:12px;opacity:.75;margin-top:8px}
 .dot{display:inline-block;width:9px;height:9px;border-radius:9px;margin-right:5px;background:#000;border:1px solid #fff9;vertical-align:1px}.dot.on{background:#30d158;border-color:#30d158}.dot.pause{background:#ff9f0a;border-color:#ff9f0a}
+body.playing{touch-action:manipulation}#msg{min-height:1.4em}#warn{margin:2px 0 8px}#warn:empty{display:none}
 </style></head><body>
 <h1>Poker chinois ♠</h1>
 <button id="theme" aria-label="Changer le plateau">🎨</button>
@@ -106,9 +107,9 @@ body:not(.playing) #aide{display:none}
 <div id="opp"></div>
 <div class="panel" id="me"></div>
 <p id="msg" style="font-weight:700;margin:6px 0"></p>
-<p id="warn" class="foul" style="font-weight:700;font-size:14px"></p>
 <div id="hand"></div>
 <button class="blue big" id="ok">Valider</button>
+<p id="warn" class="foul" style="font-weight:700;font-size:14px"></p>
 <button class="blue big" id="next" hidden>Donne suivante</button>
 <div id="res" class="panel" hidden></div>
 <details><summary>Options de la partie</summary>
@@ -217,15 +218,21 @@ function rowsHTML(p,mine){return [0,1,2].map(k=>{const cs=p.board[k],add=mine?pu
  return '<div class="row'+(mine&&sel!=null&&cs.length+add.length<CAP[k]?' can':'')+'" data-k="'+k+'">'+h+'</div>'}).join('')}
 const title=(p,on)=>'<div class="who"><span>'+(online&&!p.bot?dot(p.name):'')+(on?'▶ ':'')+clean(p.name)+(p.fan?' ✨'+p.fan:'')+'</span><span>'+sign(p.score)+' pts'+(V.pv?' · '+PC.money(p.score*V.pv):'')+'</span></div>';
 const left=()=>V.hand.filter(c=>!put.some(x=>x.c===c));
-function setView(v){V=v;document.body.classList.add('playing','nav-top');$('back').hidden=false;const key=v.id+':'+v.round+':'+v.hand.join();if(key!==vkey){vkey=key;put=[];sel=null}
+function setView(v){V=v;document.body.classList.add('playing','nav-top');$('back').hidden=false;const key=v.id+':'+v.round+':'+v.hand.join();if(key!==vkey){vkey=key;put=[];sel=null;$('hand').style.minHeight=''}
  show([...HOME,'lobby','join'],false);$('table').hidden=false;if(v.done)remember();render()}
+// on ne redessine que ce qui change, et les images de cartes déjà affichées sont réutilisées (pas de clignotement)
+const imgs={};
+function majZone(el,html){if(el._h===html)return;el._h=html;const t=document.createElement('template');t.innerHTML=html;
+ t.content.querySelectorAll('.c[data-c]').forEach(c=>{const n=c.dataset.c,i=c.querySelector('img');if(imgs[n])i.replaceWith(imgs[n]);else imgs[n]=i});el.replaceChildren(t.content)}
 function render(){const me=V.P[V.me];
- $('opp').innerHTML=V.P.map((p,i)=>i===V.me||p.off?'':'<div class="panel mini'+(V.cur===i?' turn':'')+'">'+title(p,V.cur===i)+(p.off?'<p class="rest">😌 se repose</p>':rowsHTML(p,false))+'</div>').join('');
- const resting=V.P.find((p,i)=>p.off&&i!==V.me);if(resting)$('opp').insertAdjacentHTML('beforeend','<p class="sit">😌 '+clean(resting.name)+' se repose · '+sign(resting.score)+' pts</p>');
+ const resting=V.P.find((p,i)=>p.off&&i!==V.me);
+ majZone($('opp'),V.P.map((p,i)=>i===V.me||p.off?'':'<div class="panel mini'+(V.cur===i?' turn':'')+'">'+title(p,V.cur===i)+rowsHTML(p,false)+'</div>').join('')+(resting?'<p class="sit">😌 '+clean(resting.name)+' se repose · '+sign(resting.score)+' pts</p>':''));
  $('opp').classList.toggle('stack',!!me.off);
- $('me').classList.toggle('turn',V.cur===V.me);$('me').innerHTML=title(me,V.cur===V.me)+(me.off?'<p class="rest">😌 Tu te reposes cette donne</p>':rowsHTML(me,true));
- $('hand').innerHTML=V.done?'':left().map(c=>face(c,sel===c?'drag sel':'drag')).join('');
- const n=V.need,k=put.length;$('ok').hidden=V.done||!n;$('ok').disabled=k!==n;
+ $('me').classList.toggle('turn',V.cur===V.me);majZone($('me'),title(me,V.cur===V.me)+(me.off?'<p class="rest">😌 Tu te reposes cette donne</p>':rowsHTML(me,true)));
+ $('hand').classList.toggle('fin',V.done);majZone($('hand'),V.done?'':left().map(c=>face(c,sel===c?'drag sel':'drag')).join(''));
+ // la zone des cartes garde sa hauteur pendant qu'on les pose
+ if(!V.done&&V.hand.length)$('hand').style.minHeight=Math.max(parseFloat($('hand').style.minHeight)||0,$('hand').offsetHeight)+'px';
+ const n=V.need,k=put.length;$('ok').hidden=V.done;$('ok').style.visibility=n?'':'hidden';$('ok').disabled=k!==n;
  $('msg').textContent=V.done?'Fin de la donne':me.off?(V.cur!=null?'Au tour de '+clean(V.P[V.cur].name)+'…':'En attente des joueurs…'):!n?(V.cur!=null&&V.cur!==V.me?'Au tour de '+clean(V.P[V.cur].name)+'…':'En attente de '+V.wait.map(clean).join(' et ')+'…'):k<n?(me.fan?'Fantasy : pose 13 cartes ('+k+'/13)':n===5?'À toi ! Glisse tes 5 cartes ('+k+'/5)':'À toi ! 2 cartes, la 3e est jetée ('+k+'/2)'):'Tu peux valider';
  $('warn').textContent=V.done||me.fan&&!put.length?'':risk([0,1,2].map(k=>[...me.board[k].filter(c=>c>=0),...put.filter(x=>x.k===k).map(x=>x.c)]));
  $('res').hidden=!V.done;$('next').hidden=!V.done||isGuest;
