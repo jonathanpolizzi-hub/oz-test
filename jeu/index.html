@@ -58,7 +58,7 @@ button.lien{background:none;box-shadow:none;color:var(--ink);opacity:.7;font-siz
 <h1>Poker chinois ♠</h1>
 <button id="theme" aria-label="Changer le plateau">🎨</button>
 <div id="setup" class="panel">
-<div id="mine"></div>
+<div id="invites"></div><div id="mine"></div>
 <div id="wiz"></div>
 <input id="n0" placeholder="Ton prénom" maxlength="12">
 <select id="np" hidden><option value="2">2</option><option value="3">3</option><option value="4">4</option></select>
@@ -90,7 +90,7 @@ button.lien{background:none;box-shadow:none;color:var(--ink);opacity:.7;font-siz
 <div id="join" class="panel" hidden><div id="jform"><p style="margin-bottom:8px">Tu es invité à la table</p><input id="jname" placeholder="Ton prénom" maxlength="12"><button class="blue big" id="jbtn">Jouer</button></div><p id="jmsg"></p></div>
 <div id="lobby" class="panel" hidden><p id="ltitle" style="margin-bottom:6px;font-size:18px;font-weight:700"></p><div id="plist" style="margin:8px 0"></div><p id="lwait" hidden style="margin-bottom:8px"></p>
 <button class="blue big" id="go">▶️ Jouer maintenant</button>
-<div id="invbox"><a id="wa" target="_blank" rel="noopener">Envoyer par WhatsApp</a>
+<div id="pals"></div><div id="invbox"><a id="wa" target="_blank" rel="noopener">Envoyer par WhatsApp</a>
 <details><summary>QR code ou copier le lien</summary><div id="qr"></div><button id="copy">Copier le lien</button><p style="font-size:14px;margin-bottom:8px">Code de la table : <b id="tcode" style="font-size:20px;letter-spacing:2px"></b></p></details></div>
 <details><summary>Autres choix</summary><button id="hold1">⏸ Mettre en attente</button><button id="move1">📱 Continuer sur un autre appareil</button><button id="addbot">Ajouter un bot</button><button id="cancel">Annuler</button></details>
 <p style="font-size:13px">🔒 Les cartes sont mélangées sur un serveur : personne à la table ne peut les voir.</p></div>
@@ -111,7 +111,7 @@ button.lien{background:none;box-shadow:none;color:var(--ink);opacity:.7;font-siz
 </details>
 </div>
 <script src="commun.js"></script>
-<script src="nav.js"></script>
+<script src="amis.js"></script><script src="nav.js"></script>
 <script>
 // à l’ouverture de l’appli : le tableau de bord, sauf invitation ou partie en cours
 if(!location.search&&!location.hash&&!PC.get('pcj-tables',[]).length&&!PC.get('pcj-live',null))location.replace('classement.html#accueil')
@@ -387,6 +387,19 @@ $('wiz').onclick=async e=>{const b=e.target.closest('[data-k]');if(!b||wzBusy)re
  else if(k[0]==='v'){$('pv').value=k.slice(1);$('pvx').hidden=true;wzBusy=true;await $('invite').onclick();wzBusy=false;wz.step=0}
  wiz();scrollTo(0,0)};
 wiz();
+// amis : les inviter depuis la table, voir leurs invitations sur l'accueil
+let pals=null,asked={},palsAt=0;
+const safeName=t=>String(t??'').replace(/[<>&"']/g,'');
+function drawPals(){const box=$('pals');if(!box)return;
+ box.innerHTML=pals&&pals.friends.length?'<p style="font-weight:700;margin-bottom:8px">Inviter un ami</p>'+pals.friends.map(f=>'<button type="button" data-pal="'+f.id+'">'+(asked[f.id]===T?.code?'✅ Invité : ':'👤 ')+safeName(f.name)+(f.notif?' 🔔':'')+'</button>').join(''):'<a href="amis.html" style="display:block;color:inherit;margin-bottom:12px">👥 Ajouter des amis pour les inviter d’une touche</a>';
+ const inv=(pals?.invites||[]).map(i=>'<button type="button" class="blue big" data-join="'+i.table+'" data-from="'+i.from+'">🃏 '+safeName(i.name)+' t’invite : jouer</button>').join('');
+ if($('invites').innerHTML!==inv)$('invites').innerHTML=inv}
+async function loadPals(){if(!AMIS.get())return drawPals();if(Date.now()-palsAt<5000)return;palsAt=Date.now();const d=await AMIS.act('me');if(!d.error){pals=d;AMIS.ring(d.vapid,false)}drawPals()}
+$('pals').onclick=async e=>{const b=e.target.closest('[data-pal]');if(!b||!T?.code)return;b.disabled=true;const d=await AMIS.act('invite',{friends:[b.dataset.pal],table:T.code});
+ if(d.error){b.disabled=false;return alert('Invitation impossible, réessaie.')}asked[b.dataset.pal]=T.code;drawPals();
+ if(!d.rung&&d.invited)alert('Invitation posée dans son jeu, mais sans notification sur son téléphone : préviens-le.')};
+$('invites').onclick=async e=>{const b=e.target.closest('[data-join]');if(!b)return;await AMIS.act('seen',{from:b.dataset.from});location.href=location.pathname+'?t='+b.dataset.join};
+drawPals();loadPals();setInterval(()=>{if(!document.hidden&&(!$('setup').hidden||!$('lobby').hidden))loadPals()},8000);
 if(!table){drawMine();setInterval(()=>{if(!document.hidden&&!online&&!$('setup').hidden)drawMine()},8000)}
 if(table){const me=load('pcj-me-'+table,null);show(HOME,false);
  if(me?.key){T=me;listen();act('get')}

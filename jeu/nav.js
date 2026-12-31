@@ -1,6 +1,6 @@
 // Onglets en bas et bouton Retour, communs à toutes les pages
-(()=>{const file=location.pathname.split('/').pop(),app=file.startsWith('classement'),
- view=()=>app?(['comptes','classement','groupes'].includes(location.hash.slice(1))?location.hash.slice(1):'accueil'):'jouer';
+(()=>{const file=location.pathname.split('/').pop(),app=file.startsWith('classement'),amis=file.startsWith('amis'),
+ view=()=>app?(['comptes','classement','groupes'].includes(location.hash.slice(1))?location.hash.slice(1):'accueil'):amis?'amis':'jouer';
  const css=document.createElement('style');css.textContent=`
 body{padding-bottom:calc(84px + env(safe-area-inset-bottom))!important}
 #tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;justify-content:center;background:#0a1526f2;border-top:1px solid #ffffff26;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
@@ -10,7 +10,7 @@ body{padding-bottom:calc(84px + env(safe-area-inset-bottom))!important}
 body.nav-top{padding-top:54px!important}
 body.playing{padding-bottom:30px!important}body.playing #tabs{display:none}body.playing.nav-top{padding-top:10px!important}`;document.head.append(css);
  const bar=document.createElement('nav');bar.id='tabs';
- bar.innerHTML=[['accueil','🏠','Accueil','classement.html#accueil'],['jouer','🃏','Jouer','./#jouer'],['comptes','💶','Comptes','classement.html#comptes'],['classement','🏆','Scores','classement.html#classement']]
+ bar.innerHTML=[['accueil','🏠','Accueil','classement.html#accueil'],['jouer','🃏','Jouer','./#jouer'],['amis','👥','Amis','amis.html'],['comptes','💶','Comptes','classement.html#comptes'],['classement','🏆','Scores','classement.html#classement']]
   .map(([v,i,t,u])=>'<a data-t="'+v+'" href="'+u+'"><span>'+i+'</span>'+t+'</a>').join('');
  const back=document.createElement('button');back.id='back';back.textContent='‹ Retour';
  back.onclick=()=>{if(window.onBack&&window.onBack())return;if(history.length>1&&(app||document.referrer.startsWith(location.origin)))history.back();else location.href='classement.html#accueil'};

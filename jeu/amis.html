@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Mes amis — Poker chinois</title><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Poker chinois"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="theme-color" content="#0a1526">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;background:#0a1526;color:#fff;min-height:100vh;padding:10px 14px 30px;max-width:430px;margin:auto;text-align:center}
+h1{font:700 28px Georgia,serif;margin:4px 0 18px}h2{font-size:21px;margin:22px 0 10px}p{margin:8px 0;line-height:1.45}
+button,input{width:100%;font:inherit;font-size:19px;border:0;border-radius:18px;min-height:60px;padding:14px;margin-bottom:10px;background:#fff;color:#1d1d1f}
+button{font-weight:700}.or{background:#d9b45b;color:#1a1305;min-height:76px;font-size:21px;border-radius:22px}
+.card{background:#ffffff12;border-radius:22px;padding:14px;margin-bottom:12px}
+.friend{display:flex;align-items:center;gap:10px;background:#ffffff12;border-radius:18px;padding:12px 14px;margin-bottom:8px;text-align:left;font-weight:700;font-size:19px}
+.friend span{flex:1}.friend small{display:block;font-weight:500;font-size:13px;opacity:.65}.friend button{width:44px;min-height:44px;margin:0;padding:0;background:#ffffff1f;color:#fff}
+.code{font-size:30px;font-weight:700;letter-spacing:4px;margin:6px 0 10px;-webkit-user-select:all;user-select:all}
+ol{text-align:left;padding-left:22px;line-height:1.8}
+</style></head><body>
+<h1>Mes amis</h1><div id="app"><p>Un instant…</p></div>
+<script src="amis.js"></script><script src="nav.js"></script><script>
+const $=i=>document.getElementById(i),esc=t=>String(t??'').replace(/[<>&"']/g,'');
+const asked=(new URLSearchParams(location.search).get('ami')||'').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,10);
+let me=null,note='',safari=false;
+const link=()=>location.origin+location.pathname+'?ami='+me.code;
+const fromText=t=>{const m=/ami=([a-z0-9]+)/i.exec(t);return (m?m[1]:t).toLowerCase().replace(/[^a-z0-9]/g,'')};
+function draw(){const a=$('app');
+ // iPhone dans Safari : le compte doit naître dans l'appli installée, sinon il y en aurait deux
+ if(AMIS.ios&&!AMIS.installed()&&!AMIS.get()&&!safari){a.innerHTML='<div class="card"><p><b>Installe d’abord le jeu</b></p><ol><li>Dans Safari, touche <b>Partager</b></li><li>Puis <b>Sur l’écran d’accueil</b></li><li>Ouvre le jeu avec sa nouvelle icône</li><li>Onglet <b>Amis</b></li></ol></div>'
+  +(asked?'<div class="card"><p>Puis colle ce code d’ami :</p><p class="code">'+asked+'</p><button data-k="copyask">Copier le code</button></div>':'')+'<button data-k="safari">Continuer sans installer (sans notification)</button>';return}
+ if(!AMIS.get()){let n='';try{n=esc(localStorage.getItem('pcj-n0')||'')}catch(e){}
+  a.innerHTML='<p>Ton prénom suffit : ni e-mail, ni mot de passe.</p><input id="name" placeholder="Ton prénom" maxlength="12" value="'+n+'"><button class="or" data-k="create">Créer mon compte</button>';return}
+ if(!me){a.innerHTML='<p>Un instant…</p>';return}
+ const ringing=AMIS.canRing()&&Notification.permission==='granted';
+ a.innerHTML=(note?'<p class="card">'+note+'</p>':'')
+ +(asked&&askedName?'<div class="card"><p><b>'+esc(askedName)+'</b> veut jouer avec toi</p><button class="or" data-k="accept">Ajouter '+esc(askedName)+'</button></div>':'')
+ +me.invites.map(i=>'<button class="or" data-join="'+i.table+'" data-from="'+i.from+'">🃏 '+esc(i.name)+' t’invite : jouer</button>').join('')
+ +(ringing?'':AMIS.canRing()?'<button class="or" data-k="ring">🔔 Recevoir les invitations</button>':'<p class="card">Pour recevoir les notifications, installe le jeu sur l’écran d’accueil.</p>')
+ +'<button'+(me.friends.length?'':' class="or"')+' data-k="share">➕ Envoyer mon lien d’ami</button>'
+ +(me.friends.length?me.friends.map(f=>'<div class="friend"><span>'+esc(f.name)+'<small>'+(f.notif?'🔔 reçoit tes invitations':'🔕 pas encore de notification')+'</small></span><button data-del="'+f.id+'" data-n="'+esc(f.name)+'" aria-label="Retirer">✕</button></div>').join(''):'<p>Pas encore d’ami.</p>')
+ +'<h2>On m’a envoyé un code</h2><input id="code" placeholder="Colle le code ou le lien" autocapitalize="off"><button data-k="add">Ajouter cet ami</button><p style="opacity:.6;font-size:14px">Mon code : <b>'+me.code+'</b></p>'}
+let askedName='';
+async function load(){if(!AMIS.get())return draw();const d=await AMIS.act('me');
+ if(d.error){$('app').innerHTML='<p>Connexion impossible, réessaie.</p><button data-k="retry">Réessayer</button>';return}
+ me=d;if(asked){const w=await AMIS.call({a:'who',code:asked});askedName=w.name&&asked!==me.code&&!me.friends.some(f=>f.name===w.name)?w.name:''}
+ AMIS.ring(me.vapid,false);draw()}
+async function add(code){const d=await AMIS.act('add',{code});
+ if(d.error){note=d.error==='toi'?'C’est ton propre code.':'Code inconnu, vérifie-le.'}else{me=d;note='✅ Ami ajouté.';askedName='';history.replaceState(null,'',location.pathname)}draw()}
+$('app').onclick=async e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const k=b.dataset.k;
+ if(b.dataset.join){await AMIS.act('seen',{from:b.dataset.from});location.href='./?t='+b.dataset.join;return}
+ if(b.dataset.del){if(confirm('Retirer '+b.dataset.n+' de tes amis ?')){const d=await AMIS.act('remove',{friend:b.dataset.del});if(!d.error){me=d;note=''}draw()}return}
+ if(k==='create'){const n=esc($('name').value).trim();if(!n)return $('name').focus();b.disabled=true;const d=await AMIS.register(n);if(d.error){b.disabled=false;alert('Connexion impossible, réessaie.')}else load()}
+ if(k==='safari'){safari=true;draw()}
+ if(k==='retry')load();
+ if(k==='accept')add(asked);
+ if(k==='add'){const c=fromText($('code').value);if(c)add(c)}
+ if(k==='copyask'){navigator.clipboard?.writeText(asked);b.textContent='Copié ✅'}
+ if(k==='ring'){const ok=await AMIS.ring(me.vapid,true);note=ok?'✅ Tu recevras les invitations.':'Notifications refusées : autorise-les dans les réglages du téléphone.';draw()}
+ if(k==='share'){const data={text:'Ajoute-moi au poker chinois. Mon code : '+me.code,url:link()};
+  if(navigator.share)navigator.share(data).catch(()=>{});else{navigator.clipboard?.writeText(data.text+' '+data.url);b.textContent='Lien copié ✅'}}};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+load();addEventListener('visibilitychange',()=>{if(!document.hidden&&AMIS.get()&&document.activeElement.tagName!=='INPUT')load()});
+</script></body></html>
