@@ -45,8 +45,8 @@ function botAct(p){
 function newRound(){G.v=2;G.deck=shuffle([...Array(52).keys()]);G.done=false;G.res=null;G.rounds++;G.cur=null;
  // on tourne dans l'ordre de la table ; le premier à parler change à chaque donne
  G.pos=(G.rounds-1)%G.P.length-1;
- // à 4 : trois jouent, un se repose à tour de rôle (celui juste avant le premier à parler)
- G.P.forEach((p,i)=>{p.off=G.P.length===4&&i===(G.rounds+2)%4;p.board=[[],[],[]];p.dis=[];p.hand=[];p.sub=false;p.pending=null});
+ // à 4 ou 5 : trois jouent, les autres se reposent à tour de rôle (ceux juste avant le premier à parler)
+ G.P.forEach((p,i)=>{const n=G.P.length;p.off=(i-(G.rounds-1)%n+n)%n>=3;p.board=[[],[],[]];p.dis=[];p.hand=[];p.sub=false;p.pending=null});
  G.P.forEach(p=>{if(p.f&&!p.off){p.hand=sortHand(deal(p.f.n));if(p.bot)botAct(p)}});
  nextTurn()}
 function nextTurn(){const n=G.P.length;G.cur=null;

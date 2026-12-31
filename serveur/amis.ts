@@ -112,7 +112,7 @@ Deno.serve(async (req) => {
     } else if (b.a === "seen" && isId(b.from)) {
       await db.from("poker_invites").delete().eq("frm", b.from).eq("dest", u.id);
     } else if (b.a === "invite") {
-      const table = low(b.table), ask = (Array.isArray(b.friends) ? b.friends : []).filter(isId).slice(0, 3);
+      const table = low(b.table), ask = (Array.isArray(b.friends) ? b.friends : []).filter(isId).slice(0, 4);
       if (table.length < 4) return out({ error: "table" });
       const { data: links } = await db.from("poker_friends").select("b").eq("a", u.id).in("b", ask);
       const k = await vapid();
