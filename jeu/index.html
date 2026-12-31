@@ -62,6 +62,7 @@ body:not(.playing) #aide{display:none}
 #bareme p{font-size:12px;opacity:.75;margin-top:8px}
 .dot{display:inline-block;width:9px;height:9px;border-radius:9px;margin-right:5px;background:#000;border:1px solid #fff9;vertical-align:1px}.dot.on{background:#30d158;border-color:#30d158}.dot.pause{background:#ff9f0a;border-color:#ff9f0a}
 body.playing{touch-action:manipulation}#msg{min-height:1.4em}#warn{margin:2px 0 8px}#warn:empty{display:none}
+.partie{display:flex;gap:8px;margin-bottom:8px}.partie a{flex:1;min-width:0;text-decoration:none;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px}.partie button{width:auto;max-width:40%;margin:0;padding:8px 14px;background:var(--panel);color:var(--ink);box-shadow:none;font-size:15px;border:1px solid var(--line);border-radius:14px}
 </style></head><body>
 <h1>Poker chinois ♠</h1>
 <button id="theme" aria-label="Changer le plateau">🎨</button>
@@ -162,7 +163,7 @@ function botFantasy(cards){let best,top=-1e9;for(let i=0;i<8000;i++){const d=shu
 const face=(c,cls='')=>'<div class="c '+cls+'" data-c="'+c+'"><img src="c/'+c+'.svg" alt="'+R[rank(c)]+S[suit(c)]+'" draggable="false"></div>';
 for(let i=0;i<52;i++)new Image().src='c/'+i+'.svg';new Image().src='c/back.svg';
 const THEMES=['','vert','ardoise','bordeaux','ivoire'];let theme=0;try{theme=+localStorage.getItem('pcj-theme')||0}catch(e){}
-const paint=()=>document.body.className=THEMES[theme]||'';paint();
+const paint=()=>THEMES.forEach((t,i)=>t&&document.body.classList.toggle(t,i===theme));paint();
 $('theme').onclick=()=>{theme=(theme+1)%THEMES.length;paint();try{localStorage.setItem('pcj-theme',theme)}catch(e){}};
 const clean=t=>String(t??'').replace(/[<>&"]/g,'').trim().slice(0,12);
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
@@ -376,16 +377,25 @@ const old=load('pcj-live',null);if(old){if(load('pcj-me-'+old,null))keep(clean6(
 const mv=location.hash.match(/^#me=([a-z0-9]+)\.([a-z0-9]+)$/i);
 if(table&&mv){store('pcj-me-'+table,{code:table,id:mv[1],key:mv[2]});keep(table);history.replaceState(null,'',location.pathname+'?t='+table)}
 
+let armedT=null,armTimer=null;const hosts={};
 async function drawMine(){const list=tables();if(!list.length){$('mine').innerHTML='';return}
  const rows=await Promise.all(list.map(async code=>{const me=load('pcj-me-'+code,null);if(!me?.key){drop(code);return''}
   const d=await fetch(FN,{method:'POST',headers:{'content-type':'application/json',apikey:KEY},body:JSON.stringify({a:'get',...me})}).then(r=>r.json()).catch(()=>null);
   if(d&&(d.error==='gone'||d.error==='inconnu')){drop(code);return''}
-  const v=d&&d.view;let who='Partie '+code,state='Connexion impossible';
+  const v=d&&d.view;let who='Partie '+code,state='Connexion impossible';if(v)hosts[code]=!!v.host;
   if(v){const names=v.t==='lobby'?v.names:v.P.map(p=>p.name),others=names.filter((_,i)=>i!==(v.t==='lobby'?(v.host?0:-1):v.me));
    who=others.length?'Avec '+others.map(clean).join(' et '):'Table '+code+' (personne encore)';
    state=v.t==='lobby'?'en attente d’un ami':v.done?'donne terminée':v.need>0?'▶️ à toi de jouer':'au tour de l’autre'}
-  return'<a href="'+location.pathname+'?t='+code+'" style="display:block;text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:8px"><b>'+who+'</b><br><span style="font-size:14px">'+state+'</span></a>'}));
+  return'<div class="partie"><a href="'+location.pathname+'?t='+code+'"><b>'+who+'</b><br><span style="font-size:14px">'+state+'</span></a>'
+   +'<button type="button" data-del="'+code+'" aria-label="Supprimer la partie">'+(armedT===code?(hosts[code]?'Supprimer pour tous ?':'Retirer ?'):'🗑️')+'</button></div>'}));
  const html=rows.join('');$('mine').innerHTML=html?'<p style="font-weight:700;margin-bottom:6px">Mes parties en cours ('+tables().length+'/'+MAX+')</p>'+html:''}
+// supprimer une partie en cours : deux touches, pour éviter l'erreur
+$('mine').onclick=async e=>{const b=e.target.closest('[data-del]');if(!b)return;const code=b.dataset.del;clearTimeout(armTimer);
+ if(armedT!==code){armedT=code;b.textContent=hosts[code]?'Supprimer pour tous ?':'Retirer ?';armTimer=setTimeout(()=>{armedT=null;drawMine()},4000);return}
+ armedT=null;b.disabled=true;const me=load('pcj-me-'+code,null);
+ // le créateur supprime la table pour tout le monde ; un invité la retire seulement de sa liste
+ if(hosts[code]){const r=await api('end',me).catch(()=>null);if(!r){b.disabled=false;return alert('Connexion perdue, réessaie.')}}
+ drop(code);drawMine()};
 // barème caché : visible tant que le doigt reste posé ; calculé avec la même règle que le jeu
 {const row=(t,h,m,b)=>'<tr><td>'+t+'</td><td>'+h+'</td><td>'+m+'</td><td>'+b+'</td></tr>';
  const pairs=['6','7','8','9','10','V','D','R','A'].map((n,i)=>n+n+' = '+bonus([1,i+4],0)).join(' · ');
