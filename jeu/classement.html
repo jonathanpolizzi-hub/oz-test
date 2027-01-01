@@ -52,7 +52,7 @@ summary{min-height:56px;padding:16px;border-radius:16px;background:#ffffff1f;fon
 <div class="p"><h2>Créer un groupe</h2><input id="gnew" maxlength="24" placeholder="Nom du groupe (ex. Les jeudis)"><button id="gcreate" style="margin-bottom:14px">Créer</button>
 <h2>Rejoindre un groupe</h2><input id="gjoin" placeholder="Code reçu d'un ami" maxlength="12" autocapitalize="off" autocomplete="off"><button id="gbtn" style="margin:0">Rejoindre</button></div></div>
 <script src="commun.js"></script>
-<script src="nav.js"></script>
+<script src="amis.js"></script><script src="nav.js"></script>
 <script>
 const $=i=>document.getElementById(i),esc=x=>String(x).replace(/[<>&"]/g,c=>'&#'+c.charCodeAt(0)+';'),sign=n=>(n>0?'+':'')+n;
 const day=(m,d)=>new Date(2026,m,d,21).getTime();

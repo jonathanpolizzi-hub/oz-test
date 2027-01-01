@@ -15,5 +15,8 @@ const AMIS=(()=>{
  const login=async(name,pin)=>{const d=await call({a:'login',name,pin});if(d.id){try{localStorage.setItem('pcj-compte',JSON.stringify({id:d.id,key:d.key}));localStorage.setItem('pcj-n0',d.name)}catch(e){}}return d};
  // recopie sur cet appareil les parties du compte ; vrai si la liste a changé
  function sync(seats){let changed=false;try{const list=JSON.parse(localStorage.getItem('pcj-tables'))||[];for(const s of seats||[]){if(!list.includes(s.code)){list.push(s.code);localStorage.setItem('pcj-me-'+s.code,JSON.stringify({code:s.code,id:s.pid,key:s.seat}));changed=true}}if(changed)localStorage.setItem('pcj-tables',JSON.stringify(list))}catch(e){}return changed}
+ // présence : tant que le jeu est ouvert à l'écran, mes amis me voient connecté
+ const beat=()=>{if(!document.hidden&&get())act('ping')};
+ setTimeout(beat,500);setInterval(beat,45000);document.addEventListener('visibilitychange',beat);
  return{login,sync,get,call,act,register,ios,installed,canRing,ring}
 })();

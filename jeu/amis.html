@@ -9,7 +9,7 @@ button,input{width:100%;font:inherit;font-size:19px;border:0;border-radius:18px;
 button{font-weight:700}.or{background:#d9b45b;color:#1a1305;min-height:76px;font-size:21px;border-radius:22px}
 .card{background:#ffffff12;border-radius:22px;padding:14px;margin-bottom:12px}
 .friend{display:flex;align-items:center;gap:10px;background:#ffffff12;border-radius:18px;padding:12px 14px;margin-bottom:8px;text-align:left;font-weight:700;font-size:19px}
-.friend span{flex:1}.friend small{display:block;font-weight:500;font-size:13px;opacity:.65}.friend button{width:44px;min-height:44px;margin:0;padding:0;background:#ffffff1f;color:#fff}
+.friend span{flex:1}.dot{display:inline-block;width:11px;height:11px;border-radius:11px;background:#6b7280;margin-right:8px}.dot.on{background:#30d158}.friend button.see{width:auto;padding:0 14px;background:#d9b45b;color:#1a1305;font-size:16px}.friend small{display:block;font-weight:500;font-size:13px;opacity:.65}.friend button{width:44px;min-height:44px;margin:0;padding:0;background:#ffffff1f;color:#fff}
 .code{font-size:30px;font-weight:700;letter-spacing:4px;margin:6px 0 10px;-webkit-user-select:all;user-select:all}
 ol{text-align:left;padding-left:22px;line-height:1.8}
 </style></head><body>
@@ -34,7 +34,8 @@ function draw(){const a=$('app');
  +me.invites.map(i=>'<button class="or" data-join="'+i.table+'" data-from="'+i.from+'">🃏 '+esc(i.name)+' t’invite : jouer</button>').join('')
  +(ringing?'':AMIS.canRing()?'<button class="or" data-k="ring">🔔 Recevoir les invitations</button>':'<p class="card">Pour recevoir les notifications, installe le jeu sur l’écran d’accueil.</p>')
  +'<button'+(me.friends.length?'':' class="or"')+' data-k="share">➕ Envoyer mon lien d’ami</button>'
- +(me.friends.length?me.friends.map(f=>'<div class="friend"><span>'+esc(f.name)+'<small>'+(f.notif?'🔔 reçoit tes invitations':'🔕 pas encore de notification')+'</small></span><button data-del="'+f.id+'" data-n="'+esc(f.name)+'" aria-label="Retirer">✕</button></div>').join(''):'<p>Pas encore d’ami.</p>')
+ +(me.friends.length?me.friends.map(f=>'<div class="friend"><span><i class="dot'+(f.online?' on':'')+'"></i>'+esc(f.name)+'<small>'+(f.online?'Connecté':'Pas connecté')+' · '+(f.notif?'🔔 invitations':'🔕 sans notification')+'</small></span>'+(f.table?'<button class="see" data-see="'+esc(f.table)+'">👀 Regarder</button>':'')+'<button data-del="'+f.id+'" data-n="'+esc(f.name)+'" aria-label="Retirer">✕</button></div>').join(''):'<p>Pas encore d’ami.</p>')
+ +'<div class="card"><p><b>Mes amis peuvent regarder mes parties</b></p><button'+(me.watch?' class="or"':'')+' data-k="watch">'+(me.watch?'✅ Oui':'Non')+'</button><p style="opacity:.6;font-size:14px">Ils voient seulement les cartes posées, et seulement si tous les joueurs de la table ont dit oui.</p></div>'
  +'<div class="card"><p><b>'+(me.pin?'✅ Code secret choisi':'Retrouver mes parties ailleurs')+'</b></p><p>'+(me.pin?'Sur un autre appareil : « J’ai déjà un compte », prénom et code.':'Choisis un code secret de 6 chiffres.')+'</p><input id="pin" type="password" inputmode="numeric" maxlength="6" placeholder="'+(me.pin?'Nouveau code':'6 chiffres')+'"><button data-k="pin">Enregistrer le code</button></div>'
  +'<h2>On m’a envoyé un code</h2><input id="code" placeholder="Colle le code ou le lien" autocapitalize="off"><button data-k="add">Ajouter cet ami</button><p style="opacity:.6;font-size:14px">Mon code : <b>'+me.code+'</b></p>'}
 let askedName='';
@@ -46,6 +47,8 @@ async function add(code){const d=await AMIS.act('add',{code});
  if(d.error){note=d.error==='toi'?'C’est ton propre code.':'Code inconnu, vérifie-le.'}else{me=d;note='✅ Ami ajouté.';askedName='';history.replaceState(null,'',location.pathname)}draw()}
 $('app').onclick=async e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const k=b.dataset.k;
  if(b.dataset.join){await AMIS.act('seen',{from:b.dataset.from});location.href='./?t='+b.dataset.join;return}
+ if(b.dataset.see){location.href='./?t='+b.dataset.see+'&voir=1';return}
+ if(k==='watch'){const d=await AMIS.act('watchok',{on:!me.watch});if(!d.error){me=d;note=''}draw();return}
  if(b.dataset.del){if(confirm('Retirer '+b.dataset.n+' de tes amis ?')){const d=await AMIS.act('remove',{friend:b.dataset.del});if(!d.error){me=d;note=''}draw()}return}
  if(k==='create'){const n=esc($('name').value).trim();if(!n)return $('name').focus();b.disabled=true;const d=await AMIS.register(n);if(d.error){b.disabled=false;alert('Connexion impossible, réessaie.')}else load()}
  if(k==='has'){location.hash='connexion';note='';draw()}
@@ -61,5 +64,6 @@ $('app').onclick=async e=>{const b=e.target.closest('button');if(!b||b.disabled)
  if(k==='share'){const data={text:'Ajoute-moi au poker chinois. Mon code : '+me.code,url:link()};
   if(navigator.share)navigator.share(data).catch(()=>{});else{navigator.clipboard?.writeText(data.text+' '+data.url);b.textContent='Lien copié ✅'}}};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-load();addEventListener('visibilitychange',()=>{if(!document.hidden&&AMIS.get()&&document.activeElement.tagName!=='INPUT')load()});
+load();setInterval(()=>{if(!document.hidden&&AMIS.get()&&me&&document.activeElement.tagName!=='INPUT'&&![...document.querySelectorAll('input')].some(i=>i.value))load()},20000);
+addEventListener('visibilitychange',()=>{if(!document.hidden&&AMIS.get()&&document.activeElement.tagName!=='INPUT')load()});
 </script></body></html>

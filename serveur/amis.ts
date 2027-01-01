@@ -21,24 +21,38 @@ async function vapid() {
   }
   return data;
 }
+// connecté = l'appli ouverte depuis moins de 2 minutes
+const online = (t) => !!t && Date.now() - Date.parse(t) < 120000;
+// table en cours d'un ami, seulement si TOUS les joueurs de la table ont autorisé leurs amis à regarder
+async function watchable(ids) {
+  if (!ids.length) return {};
+  const { data: rows } = await db.from("poker_tables").select("code,state").gte("updated_at", new Date(Date.now() - 10 * 60e3).toISOString()).order("updated_at", { ascending: false }).limit(100);
+  const open = (rows || []).filter((r) => r.state.G).map((r) => ({ code: r.code, humans: r.state.players.filter((p) => !p.bot) })).filter((t) => t.humans.some((p) => ids.includes(p.uid)) && t.humans.every((p) => p.uid));
+  if (!open.length) return {};
+  const { data: users } = await db.from("poker_users").select("id,watch").in("id", open.flatMap((t) => t.humans.map((p) => p.uid)));
+  const yes = new Set((users || []).filter((x) => x.watch).map((x) => x.id)), found = {};
+  for (const t of open) if (t.humans.every((p) => yes.has(p.uid))) for (const p of t.humans) if (ids.includes(p.uid) && !found[p.uid]) found[p.uid] = t.code;
+  return found;
+}
 async function profile(u) {
   const { data: links } = await db.from("poker_friends").select("b").eq("a", u.id);
   const ids = (links || []).map((l) => l.b);
   const since = new Date(Date.now() - 12 * 3600e3).toISOString();
   const [{ data: friends }, { data: subs }, { data: invites }] = await Promise.all([
-    db.from("poker_users").select("id,name").in("id", ids),
+    db.from("poker_users").select("id,name,seen").in("id", ids),
     db.from("poker_push").select("uid").in("uid", ids),
     db.from("poker_invites").select("frm,table_code,at").eq("dest", u.id).gte("at", since).order("at", { ascending: false }),
   ]);
   const ring = new Set((subs || []).map((s) => s.uid)), names = Object.fromEntries((friends || []).map((f) => [f.id, f.name]));
   const week = new Date(Date.now() - 7 * 864e5).toISOString();
+  const tables = await watchable((friends || []).map((f) => f.id));
   const [{ data: seats }, { data: own }] = await Promise.all([
     db.from("poker_seats").select("code,pid,seat").eq("uid", u.id).gte("at", week),
-    db.from("poker_users").select("pin_hash").eq("id", u.id).maybeSingle(),
+    db.from("poker_users").select("pin_hash,watch").eq("id", u.id).maybeSingle(),
   ]);
   return {
-    seats: seats || [], pin: !!own?.pin_hash, name: u.name, code: u.code, vapid: (await vapid()).pub,
-    friends: (friends || []).map((f) => ({ id: f.id, name: f.name, notif: ring.has(f.id) })).sort((x, y) => x.name.localeCompare(y.name)),
+    seats: seats || [], pin: !!own?.pin_hash, watch: !!own?.watch, name: u.name, code: u.code, vapid: (await vapid()).pub,
+    friends: (friends || []).map((f) => ({ id: f.id, name: f.name, notif: ring.has(f.id), online: online(f.seen), table: tables[f.id] || "" })).sort((x, y) => x.name.localeCompare(y.name)),
     invites: (invites || []).filter((i) => names[i.frm]).map((i) => ({ from: i.frm, name: names[i.frm], table: i.table_code })),
   };
 }
@@ -84,7 +98,11 @@ Deno.serve(async (req) => {
       const { data: k } = await db.from("poker_keys").select("uid").eq("key_hash", given).eq("uid", u.id).maybeSingle();
       if (!k) return out({ error: "compte" });
     }
-    if (b.a === "me") {
+    await db.from("poker_users").update({ seen: new Date().toISOString() }).eq("id", u.id);
+    if (b.a === "ping") return out({ ok: true });
+    if (b.a === "watchok") {
+      await db.from("poker_users").update({ watch: !!b.on }).eq("id", u.id);
+    } else if (b.a === "me") {
       const name = txt(b.name);
       if (name && name !== u.name) { await db.from("poker_users").update({ name }).eq("id", u.id); u.name = name; }
     } else if (b.a === "setcode") {

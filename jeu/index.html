@@ -76,7 +76,7 @@ body.playing{touch-action:manipulation}#msg{min-height:1.4em}#warn{margin:2px 0 
 <h1>Poker chinois ♠</h1>
 <button id="theme" aria-label="Changer le plateau">🎨</button>
 <div id="setup" class="panel">
-<div id="invites"></div><div id="mine"></div>
+<div id="invites"></div><div id="mine"></div><a id="profil" href="amis.html" hidden style="display:block;color:inherit;margin:0 0 10px;font-weight:700">👤 Créer mon profil (pour garder mes comptes)</a>
 <div id="wiz"></div>
 <input id="n0" placeholder="Ton prénom" maxlength="12">
 <select id="np" hidden><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select>
@@ -326,7 +326,7 @@ function track(){if(ping?.track&&myName)ping.track({n:myName,s:document.hidden?'
 function seeWho(){const s=ping.presenceState(),h={};Object.values(s).flat().forEach(x=>{const n=clean(x.n);if(h[n]!=='on')h[n]=x.s==='pause'?'pause':'on'});here=h;paintDots()}
 addEventListener('visibilitychange',track);
 const publish=()=>setView(viewOf(0));
-async function api(a,extra){const r=await fetch(FN,{method:'POST',headers:{'content-type':'application/json',apikey:KEY},body:JSON.stringify({a,pid:PC.pid(),...T,...extra})});return r.json()}
+async function api(a,extra){const r=await fetch(FN,{method:'POST',headers:{'content-type':'application/json',apikey:KEY},body:JSON.stringify({a,pid:PC.pid(),acc:PC.acc(),...T,...extra})});return r.json()}
 async function act(a,extra){const code=T?.code;try{const d=await api(a,extra);if(!online||T?.code!==code)return d;if(d.changed)ping?.send({type:'broadcast',event:'ping',payload:{}});apply(d);return d}
  catch(e){$('msg').textContent='Connexion perdue, nouvel essai…';return{error:'net'}}}
 function gone(text){stop();document.body.classList.remove('playing');show([...HOME,'table','lobby'],false);$('join').hidden=false;$('jform').hidden=true;$('jmsg').innerHTML=text+'<br><br><a href="'+location.pathname+'" style="color:inherit">Retour à l’accueil</a>'}
@@ -490,6 +490,8 @@ $('pals').onclick=async e=>{const b=e.target.closest('[data-pal]');if(!b||!T?.co
 $('invites').onclick=async e=>{const b=e.target.closest('[data-join]');if(!b)return;await AMIS.act('seen',{from:b.dataset.from});location.href=location.pathname+'?t='+b.dataset.join};
 drawPals();loadPals();setInterval(()=>{if(!document.hidden&&(!$('setup').hidden||!$('lobby').hidden))loadPals()},8000);
 if(!table){drawMine();setInterval(()=>{if(!document.hidden&&!online&&!$('setup').hidden)drawMine()},8000)}
+$('profil').hidden=!!PC.acc();
+if(new URLSearchParams(location.search).get('voir'))setTimeout(()=>{if(!$('join').hidden)$('wbtn').click()},0);
 if(table){const me=load('pcj-me-'+table,null);show(HOME,false);
  if(me?.key){T=me;listen();act('get')}
  else{$('join').hidden=false;try{$('jname').value=(localStorage.getItem('pcj-n0')||'').replace(/"/g,'')}catch(e){}}}

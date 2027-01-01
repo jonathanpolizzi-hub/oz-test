@@ -35,10 +35,39 @@ async function record(T) {
   const { data: row, error } = await ledger().select("data").eq("id", id).maybeSingle();
   if (error) throw error;
   if (row && row.data.r > s.r) return;
-  const p = s.p.map((x, j) => ({ k: T.players[j].pid || T.players[j].id, n: x.n, s: x.s }));
+  const p = s.p.map((x, j) => ({ k: T.players[j].uid || T.players[j].pid || T.players[j].id, n: x.n, s: x.s }));
   const data = { id: s.id, src: "en ligne", r: s.r, pv: s.pv, p, rd: { ...(row?.data.rd || {}), [s.r]: s.data } };
   const { error: e2 } = await ledger().upsert({ id, data, pids: p.map((x) => x.k), updated_at: new Date().toISOString() });
   if (e2) throw e2;
+}
+// profil (prénom + code) : on vérifie sa clé avant de lui rattacher des comptes
+const isId = (t) => /^[0-9a-f-]{36}$/.test(String(t));
+const hash = async (s) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))).map((b) => b.toString(16).padStart(2, "0")).join("");
+async function account(a) {
+  if (!a || !isId(a.id)) return "";
+  const { data: u } = await db.from("poker_users").select("id,key_hash").eq("id", a.id).maybeSingle();
+  if (!u) return "";
+  const h = await hash(String(a.key));
+  if (u.key_hash === h) return u.id;
+  const { data: k } = await db.from("poker_keys").select("uid").eq("key_hash", h).eq("uid", u.id).maybeSingle();
+  return k ? u.id : "";
+}
+// les lignes notées sur cet appareil avant le profil deviennent celles du profil
+async function claim(dev, uid) {
+  const { data: rows, error } = await ledger().select("id,data,pids").contains("pids", [dev]).limit(5000);
+  if (error) throw error;
+  for (const r of rows) {
+    if (r.pids.includes(uid)) continue; // deux places dans la même partie : on n'y touche pas
+    const to = (k) => (k === dev ? uid : k), d = r.data;
+    const data = { ...d, p: d.p.map((p) => ({ ...p, k: to(p.k) })), ...(d.pay ? { pay: { ...d.pay, fk: to(d.pay.fk), tk: to(d.pay.tk) } } : {}) };
+    const { error: e2 } = await ledger().upsert({ id: r.id, data, pids: r.pids.map(to), updated_at: new Date().toISOString() });
+    if (e2) throw e2;
+  }
+}
+async function who(b) {
+  const uid = await account(b.acc), dev = pid(b.pid);
+  if (uid && dev) await claim(dev, uid);
+  return uid || dev;
 }
 // seulement les parties où j'ai joué, et les remboursements qui me concernent
 async function mine(me) {
@@ -46,6 +75,14 @@ async function mine(me) {
   if (error) throw error;
   const list = [...rows].sort((a, b) => a.data.id - b.data.id), name = {};
   for (const r of list) for (const p of r.data.p) name[p.k] = p.n; // le pseudo le plus récent
+  // avec un profil, c'est le prénom du profil qui compte, quel que soit le pseudo de la soirée
+  const ids = Object.keys(name).filter(isId);
+  if (ids.length) {
+    const { data: users } = await db.from("poker_users").select("id,name").in("id", ids);
+    for (const u of users || []) name[u.id] = u.name;
+  }
+  const vus = {};
+  for (const k of Object.keys(name).sort()) { const n = name[k]; vus[n] = (vus[n] || 0) + 1; if (vus[n] > 1) name[k] = n + " " + vus[n]; }
   return { list, name };
 }
 async function shown(me) {
@@ -178,14 +215,14 @@ Deno.serve(async (req) => {
       if (!game) return out({ error: "partie invalide" }, 400);
       return out({ ok: await saveInGroup(gcode(b.g), game.id, () => game) });
     }
-    if (b.a === "ledger") return out(pid(b.pid) ? await shown(pid(b.pid)) : { games: [], me: "" });
-    if (b.a === "lpay") return out({ ok: pid(b.pid) ? await pay(pid(b.pid), b.game) : false });
+    if (b.a === "ledger") { const me = await who(b); return out(me ? await shown(me) : { games: [], me: "" }); }
+    if (b.a === "lpay") { const me = await who(b); return out({ ok: me ? await pay(me, b.game) : false }); }
     if (b.a === "create") {
       // une partie en attente est gardée 7 jours après le dernier coup
       await tables().delete().lt("updated_at", new Date(Date.now() - 7 * 864e5).toISOString());
       const { count } = await tables().select("code", { count: "exact", head: true });
       if (count > 300) return out({ error: "complet" }, 429);
-      const me = { id: E.newId(), key: E.newId(24), name: E.clean(b.name) || "Hôte", pid: pid(b.pid) };
+      const me = { id: E.newId(), key: E.newId(24), name: E.clean(b.name) || "Hôte", pid: pid(b.pid), uid: await account(b.acc) };
       let gr = null;
       if (gcode(b.g)) {
         const { data: row } = await groups().select("name").eq("code", gcode(b.g)).maybeSingle();
@@ -218,7 +255,7 @@ Deno.serve(async (req) => {
         if (T.players.length >= 5) return out({ error: "full" });
         let name = E.clean(b.name) || "Invité", n = 2;
         while (T.players.some((p) => p.name === name)) name = E.clean(b.name).slice(0, 10) + " " + n++;
-        me = { id: E.newId(), key: E.newId(24), name, pid: pid(b.pid) };
+        me = { id: E.newId(), key: E.newId(24), name, pid: pid(b.pid), uid: await account(b.acc) };
         T.players.push(me); i = T.players.length - 1; changed = true;
         // partie déjà commencée : on s'assoit et on joue à partir de la donne suivante
         if (T.G) T.G.P.push({ name, bot: false, score: 0, f: null, off: true, late: true, board: [[], [], []], dis: [], hand: [], sub: false, pending: null });
@@ -229,6 +266,7 @@ Deno.serve(async (req) => {
       if (b.a === "end" && i === 0) { await tables().delete().eq("code", b.code); return out({ error: "gone", changed: true }); }
       const here = presence(T, i);
       if (pid(b.pid) && !T.players[i].pid) { T.players[i].pid = pid(b.pid); here.save = true; }
+      if (b.acc && !T.players[i].uid) { const uid = await account(b.acc); if (uid && !T.players.some((p) => p.uid === uid)) { T.players[i].uid = uid; here.save = true; } }
       if (b.a !== "join") changed = act(T, b, i) || here.changed;
       let ver = row.version;
       // la simple présence est notée sans changer la version : personne n'a rien à redessiner
