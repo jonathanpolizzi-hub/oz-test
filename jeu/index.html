@@ -251,7 +251,7 @@ function render(){const me=V.P[V.me];
  const n=V.need,k=put.length;$('ok').hidden=V.done;$('ok').style.visibility=n?'':'hidden';$('ok').disabled=k!==n;
  $('msg').textContent=V.done?'Fin de la donne':me.off?(V.cur!=null?'Au tour de '+clean(V.P[V.cur].name)+'…':'En attente des joueurs…'):!n?(V.cur!=null&&V.cur!==V.me?'Au tour de '+clean(V.P[V.cur].name)+'…':'En attente de '+V.wait.map(clean).join(' et ')+'…'):k<n?(me.fan?'Fantasy : pose 13 cartes ('+k+'/13)':n===5?'À toi ! Glisse tes 5 cartes ('+k+'/5)':'À toi ! 2 cartes, la 3e est jetée ('+k+'/2)'):'Tu peux valider';
  $('warn').textContent=V.done||me.fan&&!put.length?'':risk([0,1,2].map(k=>[...me.board[k].filter(c=>c>=0),...put.filter(x=>x.k===k).map(x=>x.c)]));
- $('res').hidden=!V.done;$('next').hidden=!V.done||isGuest;
+ $('res').hidden=!V.done;$('next').hidden=!V.done||online;
  if(V.done)$('res').innerHTML=V.res.rows.map(r=>r.off?'<p>'+clean(r.n)+' : se reposait</p>':'<p><b>'+clean(r.n)+' : '+sign(r.pts)+(V.pv?' ('+PC.money(r.pts*V.pv)+')':'')+'</b>'+(r.foul?' <span class="foul">a sauté</span>':r.roy?' (combinaisons : '+r.roy+')':'')+(r.fan?' <span class="foul">✨ Fantasy '+r.fan+' cartes</span>':'')+'</p>').join('')+owe()+explain()+(online?'<p id="auto" style="font-size:14px">'+autoTxt()+'</p>':'')}
 const ROWS=['Haut','Milieu','Bas'];
 function risk(b){const v=b.map(r=>r.length?val(r):null);let soft='';
