@@ -59,10 +59,11 @@ function newRound(){G.v=2;G.deck=shuffle([...Array(52).keys()]);G.done=false;G.r
  G.pos=(G.rounds-1)%G.P.length-1;
  // à 4 ou 5 : trois jouent, les autres se reposent à tour de rôle ; tant qu'il y a une Fantaisie, les mêmes rejouent
  const garde=G.P.some(p=>p.f&&!p.off&&!p.absent);if(!garde)G.rot=(G.rot??G.rounds-2)+1;
- G.P.forEach((p,i)=>{const n=G.P.length;if(!garde)p.off=(i-G.rot%n+n)%n>=3;p.late=false;p.board=[[],[],[]];p.dis=[];p.hand=[];p.sub=false;p.pending=null;p.out=false});
+ G.P.forEach((p,i)=>{const n=G.P.length;// un nouveau venu n'entre jamais sur une donne de Fantaisie : il attend une donne normale
+  if(!garde){p.off=(i-G.rot%n+n)%n>=3;p.late=false}else if(p.late)p.off=true;p.board=[[],[],[]];p.dis=[];p.hand=[];p.sub=false;p.pending=null;p.out=false});
  // un déconnecté ne reçoit pas de cartes ; un joueur au repos le remplace
- const ici=G.P.filter(p=>!p.absent).length;G.P.forEach(p=>{if(G.P.length<=3)p.off=false;if(p.absent){p.off=true;p.f=null}});
- for(const p of G.P)if(p.off&&!p.absent&&G.P.filter(q=>!q.off).length<Math.min(garde?2:3,ici))p.off=false;
+ const ici=G.P.filter(p=>!p.absent).length;G.P.forEach(p=>{if(G.P.length<=3&&!(garde&&p.late))p.off=false;if(p.absent){p.off=true;p.f=null}});
+ for(const p of G.P)if(p.off&&!p.absent&&!(garde&&p.late)&&G.P.filter(q=>!q.off).length<Math.min(garde?2:3,ici))p.off=false;
  G.P.forEach(p=>{if(p.f&&!p.off){p.hand=sortHand(deal(p.f.n));if(p.bot)botAct(p)}});
  nextTurn()}
 function nextTurn(){const n=G.P.length;G.cur=null;

@@ -89,7 +89,7 @@ body.playing{touch-action:manipulation}#msg{min-height:1.4em}#warn{margin:2px 0 
 <details><summary>Règles de la table</summary>
 <div style="display:flex;gap:6px"><select id="fm"><option value="1">Fantasy standard</option><option value="2">Fantasy plus</option><option value="0">Sans Fantasy</option></select><button id="q" style="width:48px;flex:none">?</button></div>
 <select id="rs"><option value="1">Rester en Fantasy : oui</option><option value="0">Rester en Fantasy : non</option></select>
-<p id="help" hidden style="font-size:14px;text-align:left;margin:0 6px 10px"><b>Entrée en Fantasy :</b> paire de Dames ou mieux en haut, sans sauter.<br><b>Standard :</b> toujours 14 cartes.<br><b>Plus :</b> Dames 14, Rois 15, As 16, brelan 17.<br><b>Rester :</b> une seule fois, avec un carré ou mieux en bas, ou un full ou mieux au milieu. Toujours 14 cartes.</p>
+<p id="help" hidden style="font-size:14px;text-align:left;margin:0 6px 10px"><b>Entrée en Fantasy :</b> paire de Dames ou mieux en haut, sans sauter.<br><b>Standard :</b> toujours 14 cartes.<br><b>Plus :</b> Dames 14, Rois 15, As 16, brelan 17.<br><b>Rester :</b> une seule fois, avec un carré ou mieux en bas, ou un full ou mieux au milieu. Toujours 14 cartes.<br><b>Nouveau joueur :</b> il n’arrive jamais sur une donne de Fantasy, il attend la prochaine donne normale.</p>
 </details>
 <details><summary>Rejoindre avec un code</summary>
 <div style="display:flex;gap:6px"><input id="codein" placeholder="Code d'une table" maxlength="6" autocapitalize="off"><button id="codego" style="width:120px;flex:none">Rejoindre</button></div></details>
@@ -258,10 +258,10 @@ const imgs={};
 function majZone(el,html){if(el._h===html)return;el._h=html;const t=document.createElement('template');t.innerHTML=html;
  t.content.querySelectorAll('.c[data-c]').forEach(c=>{const n=c.dataset.c,i=c.querySelector('img');if(imgs[n])i.replaceWith(imgs[n]);else imgs[n]=i});el.replaceChildren(t.content)}
 function render(){const me=V.P[V.me];
- const resting=V.P.filter((p,i)=>p.off&&i!==V.me);const why=p=>p.late?' arrive à la prochaine donne':' se repose';
+ const resting=V.P.filter((p,i)=>p.off&&i!==V.me);const why=p=>p.late?' arrive à la prochaine donne normale':' se repose';
  majZone($('opp'),V.P.map((p,i)=>i===V.me||p.off?'':'<div class="panel mini'+(V.cur===i?' turn':'')+'">'+title(p,V.cur===i)+rowsHTML(p,false)+'</div>').join('')+resting.map(p=>'<p class="sit">😌 '+clean(p.name)+why(p)+' · '+sign(p.score)+' pts</p>').join(''));
  $('opp').classList.toggle('stack',!!me.off);
- $('me').classList.toggle('turn',V.cur===V.me);majZone($('me'),title(me,V.cur===V.me)+(me.off?'<p class="rest">'+(me.late?'👋 Tu joues à partir de la prochaine donne':'😌 Tu te reposes cette donne')+'</p>':rowsHTML(me,true)));
+ $('me').classList.toggle('turn',V.cur===V.me);majZone($('me'),title(me,V.cur===V.me)+(me.off?'<p class="rest">'+(me.late?'👋 Tu joues à la prochaine donne sans Fantasy':'😌 Tu te reposes cette donne')+'</p>':rowsHTML(me,true)));
  $('hand').classList.toggle('fin',V.done);majZone($('hand'),V.done?'':left().map(c=>face(c,sel===c?'drag sel':'drag')).join(''));
  // la zone des cartes garde sa hauteur pendant qu'on les pose
  if(!V.done&&V.hand.length)$('hand').style.minHeight=Math.max(parseFloat($('hand').style.minHeight)||0,$('hand').offsetHeight)+'px';
