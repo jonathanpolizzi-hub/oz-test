@@ -40,22 +40,17 @@ async function record(T) {
   const { error: e2 } = await ledger().upsert({ id, data, pids: p.map((x) => x.k), updated_at: new Date().toISOString() });
   if (e2) throw e2;
 }
-// les lignes de mon cercle : mes parties, et celles de ceux avec qui j'ai joué
-async function circle(me) {
-  const { data: rows, error } = await ledger().select("id,data,pids").limit(5000);
+// seulement les parties où j'ai joué, et les remboursements qui me concernent
+async function mine(me) {
+  const { data: rows, error } = await ledger().select("id,data,pids").contains("pids", [me]).limit(5000);
   if (error) throw error;
-  const known = new Set([me]), mine = new Set();
-  for (let more = true; more;) {
-    more = false;
-    for (const r of rows) if (!mine.has(r) && r.pids.some((k) => known.has(k))) { mine.add(r); r.pids.forEach((k) => known.add(k)); more = true; }
-  }
-  const list = [...mine].sort((a, b) => a.data.id - b.data.id), name = {};
+  const list = [...rows].sort((a, b) => a.data.id - b.data.id), name = {};
   for (const r of list) for (const p of r.data.p) name[p.k] = p.n; // le pseudo le plus récent
   return { list, name };
 }
 async function shown(me) {
-  const { list, name } = await circle(me);
-  return list.map(({ data: g }) => {
+  const { list, name } = await mine(me);
+  const games = list.map(({ data: g }) => {
     if (g.pay) return { id: g.id, src: g.src, r: 1, p: [], pay: { from: name[g.pay.fk] || g.pay.from, to: name[g.pay.tk] || g.pay.to, c: g.pay.c } };
     const now = {};
     for (const p of g.p) now[p.n] = name[p.k];
@@ -63,10 +58,11 @@ async function shown(me) {
     for (const [k, v] of Object.entries(g.rd)) rd[k] = { d: v.d.map(([a, b, x]) => [now[a] || a, now[b] || b, x]), best: v.best && { ...v.best, n: now[v.best.n] || v.best.n } };
     return { id: g.id, src: g.src, r: g.r, pv: g.pv, p: g.p.map((p) => ({ n: name[p.k], s: p.s })), rd };
   }).reverse();
+  return { games, me: name[me] || "" };
 }
 async function pay(me, game) {
   if (!game || !Number.isFinite(game.id)) return false;
-  const id = "pay-" + game.id, { list, name } = await circle(me);
+  const id = "pay-" + game.id, { list, name } = await mine(me);
   if (!game.r) {
     if (!list.some((r) => r.id === id)) return false;
     const { error } = await ledger().delete().eq("id", id);
@@ -76,8 +72,8 @@ async function pay(me, game) {
   const g = cleanGame(game), key = (n) => Object.keys(name).find((k) => name[k] === n);
   if (!g?.pay) return false;
   const fk = key(g.pay.from), tk = key(g.pay.to);
-  if (!fk || !tk) return false;
-  const { error } = await ledger().upsert({ id, data: { id: g.id, src: "paiement", r: 1, p: [], pay: { ...g.pay, fk, tk } }, pids: [me, fk, tk], updated_at: new Date().toISOString() });
+  if (!fk || !tk || (me !== fk && me !== tk)) return false;
+  const { error } = await ledger().upsert({ id, data: { id: g.id, src: "paiement", r: 1, p: [], pay: { ...g.pay, fk, tk } }, pids: [fk, tk], updated_at: new Date().toISOString() });
   if (error) throw error;
   return true;
 }
@@ -182,7 +178,7 @@ Deno.serve(async (req) => {
       if (!game) return out({ error: "partie invalide" }, 400);
       return out({ ok: await saveInGroup(gcode(b.g), game.id, () => game) });
     }
-    if (b.a === "ledger") return out({ games: pid(b.pid) ? await shown(pid(b.pid)) : [] });
+    if (b.a === "ledger") return out(pid(b.pid) ? await shown(pid(b.pid)) : { games: [], me: "" });
     if (b.a === "lpay") return out({ ok: pid(b.pid) ? await pay(pid(b.pid), b.game) : false });
     if (b.a === "create") {
       // une partie en attente est gardée 7 jours après le dernier coup

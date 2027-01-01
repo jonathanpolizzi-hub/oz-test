@@ -19,6 +19,10 @@ const PC=(()=>{
  // qui doit combien à qui, avec le moins de versements possible
  function debts(players,pv){const due=players.filter(p=>p.s<0).map(p=>({n:p.n,c:-p.s*pv})).sort((a,b)=>b.c-a.c),get_=players.filter(p=>p.s>0).map(p=>({n:p.n,c:p.s*pv})).sort((a,b)=>b.c-a.c),out=[];
   let i=0,j=0;while(pv&&i<due.length&&j<get_.length){const c=Math.min(due[i].c,get_[j].c);out.push({from:due[i].n,to:get_[j].n,c});due[i].c-=c;get_[j].c-=c;if(!due[i].c)i++;if(!get_[j].c)j++}return out}
+ // les comptes entre deux personnes : chaque partie ajoute sa dette, sans jamais redistribuer entre les autres
+ function owed(list,me){const t={},add=(a,b,c)=>{const[x,y,v]=a<b?[a,b,c]:[b,a,-c],k=x+'\u0000'+y;t[k]=(t[k]||0)+v};
+  list.forEach(g=>{if(g.pay)add(g.pay.from,g.pay.to,-g.pay.c);else if(g.pv)debts(g.p,g.pv).forEach(d=>add(d.from,d.to,d.c))});
+  return Object.entries(t).filter(([,v])=>v).map(([k,v])=>{const[x,y]=k.split('\u0000');return v>0?{from:x,to:y,c:v}:{from:y,to:x,c:-v}}).filter(d=>!me||d.from===me||d.to===me).sort((a,b)=>b.c-a.c)}
  // une manche : d = [[joueurA, joueurB, points de A]], best = plus grosse main
  function record(id,src,players,round,data,pv){const all=get('pcj-games',[]),old=all.find(g=>g.id===id),rd={...(old?.rd||{})};
   if(data)rd[round]=data;for(const k in rd)if(+k>round)delete rd[k];
@@ -38,5 +42,5 @@ const PC=(()=>{
  function groupSelect(sel){const l=groups(),cur=get('pcj-group','');
   sel.innerHTML='<option value="">Sans groupe</option>'+l.map(g=>'<option value="'+g.c+'">Groupe : '+text(g.n)+'</option>').join('')+'<option value="+">Créer ou rejoindre un groupe…</option>';
   sel.value=l.some(g=>g.c===cur)?cur:'';sel.onchange=()=>{if(sel.value==='+')location.href='classement.html#groupes';else put('pcj-group',sel.value)}}
- return{pid,balances,savePay,get,put,label,rules,record,euro,money,valueSelect,debts,call,text,code,groups,addGroup,leave,groupSelect}
+ return{owed,pid,balances,savePay,get,put,label,rules,record,euro,money,valueSelect,debts,call,text,code,groups,addGroup,leave,groupSelect}
 })();

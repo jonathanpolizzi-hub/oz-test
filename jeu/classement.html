@@ -61,15 +61,17 @@ const EXAMPLE=[
  {id:day(11,19),src:'en ligne',pv:50,r:4,p:[{n:'Toi',s:-7},{n:'Léa',s:12},{n:'Max',s:-5}],rd:{1:{d:[['Toi','Léa',-11],['Toi','Max',4],['Léa','Max',1]],best:{n:'Léa',pts:15,t:'quinte flush (bas)'}}}},
  {id:day(10,14),src:'vraies cartes',r:8,p:[{n:'Toi',s:-3},{n:'Léa',s:-8},{n:'Max',s:11}],rd:{1:{d:[['Toi','Léa',3],['Toi','Max',-6],['Léa','Max',-5]],best:{n:'Max',pts:7,t:'paire de Dames (haut)'}}}}];
 let demo=false,pick='';let exPays=[{id:day(11,28),r:1,p:[],pay:{from:'Max',to:'Toi',c:100}}];
-let cur=PC.get('pcj-group',''),shared=[],common=[];
+let cur=PC.get('pcj-group',''),shared=[],common=[],me='';
+const myName=()=>cur?'':common.length?me:PC.text(localStorage.getItem('pcj-n0'));
+const mineOnly=l=>{const n=myName();return n&&l.some(g=>(g.p||[]).some(p=>p.n===n))?n:''};
 const local=()=>PC.get('pcj-games',[]).filter(g=>g.src!=='test');
 // hors groupe : le carnet commun du serveur dès qu'il contient quelque chose, sinon ce téléphone
 const games=()=>cur?shared:common.length?common:local();
 const older=()=>{if(cur||!common.length||demo)return[];const ids=new Set(common.map(g=>g.id));return local().filter(g=>!ids.has(g.id))};
-function drawOld(){const l=PC.debts(PC.balances(older()),1);$('old').hidden=!l.length;
+function drawOld(){const l=PC.owed(older(),mineOnly(older()));$('old').hidden=!l.length;
  $('olddebts').innerHTML=l.map((d,i)=>'<div class="l"><div><b>'+esc(d.from)+' → '+esc(d.to)+'</b>doit '+PC.euro(d.c)+'</div><button data-o="'+i+'" style="width:auto;margin:0;padding:8px 14px;font-size:14px">Réglé</button></div>').join('');
  let sur='';$('olddebts').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=b.dataset.o;if(sur!==i){sur=i;b.textContent='Confirmer ?';return}const d=l[i];PC.savePay({id:Date.now(),src:'paiement',r:1,p:[],pay:{from:d.from,to:d.to,c:d.c}});draw()}}
-async function loadCommon(){const d=await PC.call({a:'ledger',pid:PC.pid()});if(d.games){common=d.games;draw()}}
+async function loadCommon(){const d=await PC.call({a:'ledger',pid:PC.pid()});if(d.games){common=d.games;me=d.me;draw()}}
 function draw(){const real=games(),ex=demo,all=(ex?EXAMPLE:real).filter(g=>!g.pay);
  drawAccounts(ex?[...EXAMPLE,...exPays]:real,ex);drawOld();
  const list=PC.groups(),g=list.find(x=>x.c===cur);
@@ -105,7 +107,7 @@ function drawDash(list){const G=list.filter(g=>!g.pay),t={};G.forEach(g=>g.p.for
   (top?row('🏆','En tête',esc(top[0])+' · '+sign(top[1])+' pts','classement','Voir'):'')+
   (last?row('🕘','Dernière partie, '+new Date(last.id).toLocaleDateString('fr-FR',{day:'numeric',month:'long'}),last.p.map(p=>esc(p.n)+' '+sign(p.s)).join(', '),'classement','Voir'):'')}
 function drawAccounts(list,ex){shown=ex;const bal=PC.balances(list),pays=list.filter(g=>g.pay).sort((a,b)=>b.id-a.id);
- $('acc').hidden=!bal.length;$('nodebt').hidden=!!bal.length;lines=PC.debts(bal,1);drawDash(list);$('resume').hidden=!PC.get('pcj-tables',[]).length&&!PC.get('pcj-live',null);if(!bal.length)return;
+ $('acc').hidden=!bal.length;$('nodebt').hidden=!!bal.length;lines=PC.owed(list,ex?'':mineOnly(list));drawDash(list);$('resume').hidden=!PC.get('pcj-tables',[]).length&&!PC.get('pcj-live',null);if(!bal.length)return;
  $('debts').innerHTML=lines.length?lines.map((d,i)=>'<div class="l"><div><b>'+esc(d.from)+' → '+esc(d.to)+'</b>doit '+PC.euro(d.c)+'</div><button data-i="'+i+'" style="width:auto;margin:0;padding:8px 14px;font-size:14px">Régler</button></div>').join(''):'<p>✅ Tout est soldé.</p>';
  const names=bal.map(b=>b.n).sort((a,b)=>a.localeCompare(b)),a=$('pfrom').value,b=$('pto').value,opts=(first,v)=>'<option value="">'+first+'</option>'+names.map(n=>'<option'+(n===v?' selected':'')+'>'+esc(n)+'</option>').join('');
  $('pfrom').innerHTML=opts('Qui a payé ?',a);$('pto').innerHTML=opts('À qui ?',b);
