@@ -66,6 +66,12 @@ function act(T, b, i) {
   }
   if (b.a === "put" && G && b.round === G.rounds) return E.submit(i, b.put);
   if (b.a === "tick" && G && !G.done && G.cur !== null && G.cur === b.cur && G.P[G.cur].bot) { E.botTurn(); return true; }
+  // donne finie : la suivante part toute seule après 20 secondes, le temps de voir les points
+  if (b.a === "get" && G && G.done) {
+    if (!G.fin) { G.fin = Date.now(); return true; }
+    if (Date.now() - G.fin >= 20000) { E.newRound(); return true; }
+    return false;
+  }
   if (b.a === "next" && host && G && G.done) { E.newRound(); return true; }
   return false;
 }

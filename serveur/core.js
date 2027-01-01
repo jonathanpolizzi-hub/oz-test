@@ -62,7 +62,7 @@ function submit(i,cards){const p=G.P[i];if(!p||G.done||p.sub||p.off||!(p.f||i===
  if(p.f){p.pending=b;p.sub=true;p.dis.push(...p.hand.filter(c=>!used.has(c)));p.hand=[];
    if(G.cur===null&&G.P.every(q=>q.off||!q.f||q.sub)){nextTurn()}else publish();return true}
  place(p,b);nextTurn();return true}
-function finish(){G.done=true;G.cur=null;const J=G.P.map(p=>judge(p.board));if(G.nb)J.forEach(j=>j.roy=0);const pts=G.P.map(()=>0),lines=[];
+function finish(){G.done=true;G.fin=Date.now();G.cur=null;const J=G.P.map(p=>judge(p.board));if(G.nb)J.forEach(j=>j.roy=0);const pts=G.P.map(()=>0),lines=[];
  for(let a=0;a<J.length;a++)for(let b=a+1;b<J.length;b++){if(G.P[a].off||G.P[b].off)continue;const s=duel(J[a],J[b]);pts[a]+=s;pts[b]-=s;lines.push(G.P[a].name+' / '+G.P[b].name+' : '+sign(s))}
  G.P.forEach((p,i)=>{p.score+=pts[i];if(!p.off)p.f=fantasy(J[i],p.f,G.mode,G.rs);p.hand=[]});
  G.res={lines,rows:G.P.map((p,i)=>({n:p.name,off:p.off,pts:pts[i],foul:!p.off&&J[i].foul,roy:p.off?0:J[i].roy,fan:p.f?p.f.n:0}))};
