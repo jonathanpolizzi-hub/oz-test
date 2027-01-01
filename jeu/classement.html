@@ -78,7 +78,7 @@ function draw(){const real=games(),ex=demo,all=(ex?EXAMPLE:real).filter(g=>!g.pa
  $('group').innerHTML='<option value="">Toutes mes parties (ce téléphone)</option>'+list.map(x=>'<option value="'+x.c+'">Groupe : '+esc(x.n)+'</option>').join('');$('group').value=g?cur:'';$('group').hidden=!list.length;$('note').hidden=!list.length&&!common.length;
  $('gbox').hidden=!g;$('note').dataset.v=g?'accueil comptes classement groupes':'accueil comptes classement';if(g){const link=location.origin+location.pathname+'?g='+g.c;$('gname').textContent='👥 '+g.n;$('gcode').textContent=g.c;
   $('ginv').href='https://wa.me/?text='+encodeURIComponent('Rejoins notre groupe de poker chinois « '+g.n+' » : '+link+' (code : '+g.c+')');$('gcopy').onclick=()=>navigator.clipboard?.writeText(link).then(()=>$('gcopy').textContent='Lien copié ✅')}
- $('note').textContent=g?'Historique partagé : tous les membres voient les mêmes parties.':common.length?'Carnet commun : les mêmes montants pour tous ceux qui jouent ensemble.':'Ces parties sont gardées sur ce téléphone seulement.';
+ $('note').textContent=g?'Historique partagé : tous les membres voient les mêmes parties.':common.length?'Seulement les parties où tu as joué.':'Ces parties sont gardées sur ce téléphone seulement.';
  const years=[...new Set(all.map(g=>new Date(g.id).getFullYear()))];const prev=pick;
  $('season').innerHTML=years.map(y=>'<option value="'+y+'">Saison '+y+'</option>').join('')+'<option value="all">Depuis toujours</option>';
  if([...$('season').options].some(o=>o.value===prev))$('season').value=prev;
