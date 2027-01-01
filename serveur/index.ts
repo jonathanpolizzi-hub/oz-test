@@ -53,12 +53,29 @@ function watch(T) {
   const G = T.G;
   if (!G) return { t: "lobby", names: T.players.map((p) => p.name) };
   return { t: "watch", round: G.rounds, done: G.done, cur: G.cur, pv: G.pv, res: G.done ? { rows: G.res.rows } : null,
-    P: G.P.map((p) => ({ name: p.name, bot: !!p.bot, late: !!p.late, off: p.off, score: p.score, fan: p.f ? p.f.n : 0,
+    P: G.P.map((p) => ({ name: p.name, bot: !!p.bot, late: !!p.late, off: p.off, out: !!p.out, score: p.score, fan: p.f ? p.f.n : 0,
       board: !G.done && p.f && !p.off ? [3, 5, 5].map((n) => Array(n).fill(-1)) : p.board })) };
 }
 function begin(T) {
   T.G = { id: Date.now(), rounds: 0, mode: T.mode, rs: T.rs, nb: T.nb, pv: T.pv, P: T.players.map((p) => ({ name: p.name, bot: !!p.bot, score: 0, f: null })) };
   E.setG(T.G); E.newRound();
+}
+// connecté = l'appli ouverte ; au-delà de 2 minutes sans nouvelles, la main saute et on ne reçoit plus de cartes
+const ABSENT = 120000;
+function presence(T, i) {
+  const now = Date.now(); let save = false, changed = false;
+  T.seen = T.seen || {};
+  T.players.forEach((p, j) => { if (!p.bot && (!T.seen[p.id] || (j === i && now - T.seen[p.id] > 20000))) { T.seen[p.id] = now; save = true; } });
+  const G = T.G;
+  if (!G) return { save, changed };
+  G.P.forEach((q, j) => { const p = T.players[j]; q.absent = !!p && !p.bot && now - T.seen[p.id] > ABSENT; });
+  E.setG(G);
+  for (let k = 0; k < G.P.length && !G.done; k++) {
+    const j = G.P.findIndex((q, n) => q.absent && !q.off && !q.out && (G.cur === n || (q.f && !q.sub)));
+    if (j < 0) break;
+    E.forfeit(j); changed = true;
+  }
+  return { save: save || changed, changed };
 }
 // renvoie vrai si la table a changé
 function act(T, b, i) {
@@ -77,7 +94,7 @@ function act(T, b, i) {
   // donne finie : la suivante part toute seule après 20 secondes, le temps de voir les points
   if (b.a === "get" && G && G.done) {
     if (!G.fin) { G.fin = Date.now(); return true; }
-    if (Date.now() - G.fin >= 20000) { E.newRound(); return true; }
+    if (Date.now() - G.fin >= 20000 && G.P.filter((p) => !p.absent).length >= 2) { E.newRound(); return true; }
     return false;
   }
   if (b.a === "next" && host && G && G.done) { E.newRound(); return true; }
@@ -149,15 +166,22 @@ Deno.serve(async (req) => {
       }
       if (i < 0) return out({ error: "inconnu" }, 403);
       if (b.a === "end" && i === 0) { await tables().delete().eq("code", b.code); return out({ error: "gone", changed: true }); }
-      if (b.a !== "join") changed = act(T, b, i);
+      const here = presence(T, i);
+      if (b.a !== "join") changed = act(T, b, i) || here.changed;
       let ver = row.version;
+      // la simple présence est notée sans changer la version : personne n'a rien à redessiner
+      if (!changed && here.save) {
+        const { data, error: e3 } = await tables().update({ state: T }).eq("code", b.code).eq("version", ver).select("code");
+        if (e3) throw e3;
+        if (!data.length) continue;
+      }
       if (changed) {
         const { data, error: e2 } = await tables().update({ state: T, version: ver + 1, updated_at: new Date().toISOString() }).eq("code", b.code).eq("version", ver).select("code");
         if (e2) throw e2;
         if (!data.length) continue; // quelqu'un a joué en même temps : on recommence
         ver++;
         // donne terminée dans une table de groupe : on l'inscrit dans l'historique partagé
-        if (T.gr && T.G?.done && ["put", "tick", "start", "next"].includes(b.a)) {
+        if (T.gr && T.G?.done && ["put", "tick", "start", "next", "get"].includes(b.a)) {
           E.setG(T.G);
           const s = E.summary();
           await saveInGroup(T.gr.c, s.id, (old) => cleanGame({ ...s, src: "en ligne", rd: { ...(old?.rd || {}), [s.r]: s.data } }));

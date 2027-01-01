@@ -218,13 +218,13 @@ function viewOf(i){const me=G.P[i];return{t:'game',me:i,id:G.id,round:G.rounds,d
  P:G.P.map((p,j)=>{let b=(j===i||me.sub)&&p.pending?p.pending:p.board;
   // Fantasy validée : plus de retour possible, on peut donc voir les jeux des autres
   if(j!==i&&!p.off&&!G.done&&!me.sub&&(p.f||(me.f&&!me.off)))b=(p.f?[[],[],[]]:b).map((r,k)=>p.f?Array(CAP[k]).fill(-1):r.map(()=>-1));
-  return{name:p.name,bot:!!p.bot,late:!!p.late,off:p.off,score:p.score,fan:p.f?p.f.n:0,board:b}})}}
+  return{name:p.name,bot:!!p.bot,late:!!p.late,off:p.off,out:!!p.out,score:p.score,fan:p.f?p.f.n:0,board:b}})}}
 
 // ---------- affichage ----------
 function rowsHTML(p,mine){return [0,1,2].map(k=>{const cs=p.board[k],add=mine?put.filter(x=>x.k===k).map(x=>x.c):[];
  const h=cs.map(c=>c<0?'<div class="c back"></div>':face(c)).join('')+add.map(c=>face(c,'new drag')).join('')+'<div class="c empty"></div>'.repeat(Math.max(0,CAP[k]-cs.length-add.length));
  return '<div class="row'+(mine&&sel!=null&&cs.length+add.length<CAP[k]?' can':'')+'" data-k="'+k+'">'+h+'</div>'}).join('')}
-const title=(p,on)=>'<div class="who"><span>'+(online&&!p.bot?dot(p.name):'')+(on?'▶ ':'')+clean(p.name)+(p.fan?' ✨'+p.fan:'')+'</span><span>'+sign(p.score)+' pts'+(V.pv?' · '+PC.money(p.score*V.pv):'')+'</span></div>';
+const title=(p,on)=>'<div class="who"><span>'+(online&&!p.bot?dot(p.name):'')+(on?'▶ ':'')+clean(p.name)+(p.fan?' ✨'+p.fan:'')+(p.out?' 📵 déconnecté':'')+'</span><span>'+sign(p.score)+' pts'+(V.pv?' · '+PC.money(p.score*V.pv):'')+'</span></div>';
 const left=()=>V.hand.filter(c=>!put.some(x=>x.c===c));
 // bruit de distribution : vrais enregistrements de cartes (Kenney, Casino Audio, CC0), un par carte reçue
 let AC=null,SONS=[],wait=0;
@@ -270,8 +270,8 @@ function risk(b){const v=b.map(r=>r.length?val(r):null);let soft='';
   if(u[0]>0)soft=soft||'⚠️ Attention au Bust : renforce « '+ROWS[k+1]+' » ('+PC.label(u[0],u[1])+' au-dessus).'}
  return soft}
 const rowBonus=(v,k)=>V.nb?0:bonus(v,k);
-function explain(){const J=V.P.map(p=>judge(p.board));let h='<p style="margin-top:8px"><b>Pourquoi ces points</b></p>';
- V.P.forEach((p,i)=>{if(p.off)return;h+='<p style="font-size:13px;text-align:left;margin:4px"><b>'+clean(p.name)+'</b>'+(J[i].foul?' a sauté : lignes mal rangées':'')+'<br>'+J[i].v.map((v,k)=>ROWS[k]+' : '+PC.label(v[0],v[1])+(!J[i].foul&&rowBonus(v,k)?' <b>+'+rowBonus(v,k)+'</b>':'')).join(' · ')+'</p>'});
+function explain(){const J=V.P.map(p=>p.out?{v:[[0],[0],[0]],foul:true,roy:0}:judge(p.board));let h='<p style="margin-top:8px"><b>Pourquoi ces points</b></p>';
+ V.P.forEach((p,i)=>{if(p.off)return;h+='<p style="font-size:13px;text-align:left;margin:4px"><b>'+clean(p.name)+'</b>'+(p.out?' a sauté : déconnecté':J[i].foul?' a sauté : lignes mal rangées':'')+'<br>'+(p.out?[]:J[i].v).map((v,k)=>ROWS[k]+' : '+PC.label(v[0],v[1])+(!J[i].foul&&rowBonus(v,k)?' <b>+'+rowBonus(v,k)+'</b>':'')).join(' · ')+'</p>'});
  for(let a=0;a<J.length;a++)for(let b=a+1;b<J.length;b++){if(V.P[a].off||V.P[b].off)continue;const A=clean(V.P[a].name),B=clean(V.P[b].name),x=J[a],y=J[b],s=duelV(x,y);
   const why=x.foul||y.foul?(x.foul&&y.foul?'les deux sautent':(x.foul?B:A)+' prend 6 points (adversaire sauté) + ses bonus'):[0,1,2].map(k=>{const c=cmp(x.v[k],y.v[k]);return ROWS[k]+' '+(c>0?A:c<0?B:'égalité')}).join(', ')+(V.nb?'':', puis la différence de bonus');
   h+='<p style="font-size:13px;text-align:left;margin:4px">'+A+' / '+B+' : <b>'+sign(s)+'</b> pour '+A+'<br>'+why+'</p>'}

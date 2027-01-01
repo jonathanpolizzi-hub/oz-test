@@ -42,16 +42,23 @@ function botAct(p){
  if(p.f){p.pending=botFantasy(p.hand);p.sub=true;return}
  const n=count(p)===0?5:2,seen=new Set([...p.hand,...p.dis,...G.P.filter(q=>!q.f).flatMap(q=>q.board.flat())]);
  return botPlace(p.board,p.hand,n,[...Array(52).keys()].filter(c=>!seen.has(c)))}
+// joueur déconnecté : sa main saute
+const juge=p=>p.out?{v:[[0],[0],[0]],foul:true,roy:0}:judge(p.board);
+function forfeit(i){const p=G.P[i];p.out=true;p.sub=true;p.pending=null;p.dis.push(...p.hand);p.hand=[];
+ if(G.cur===i||G.cur===null&&G.P.every(q=>q.off||!q.f||q.sub))nextTurn();else publish()}
 function newRound(){G.v=2;G.deck=shuffle([...Array(52).keys()]);G.done=false;G.res=null;G.rounds++;G.cur=null;
  // on tourne dans l'ordre de la table ; le premier à parler change à chaque donne
  G.pos=(G.rounds-1)%G.P.length-1;
  // à 4 ou 5 : trois jouent, les autres se reposent à tour de rôle ; tant qu'il y a une Fantaisie, les mêmes rejouent
- const garde=G.P.some(p=>p.f&&!p.off);if(!garde)G.rot=(G.rot??G.rounds-2)+1;
- G.P.forEach((p,i)=>{const n=G.P.length;if(!garde)p.off=(i-G.rot%n+n)%n>=3;p.late=false;p.board=[[],[],[]];p.dis=[];p.hand=[];p.sub=false;p.pending=null});
+ const garde=G.P.some(p=>p.f&&!p.off&&!p.absent);if(!garde)G.rot=(G.rot??G.rounds-2)+1;
+ G.P.forEach((p,i)=>{const n=G.P.length;if(!garde)p.off=(i-G.rot%n+n)%n>=3;p.late=false;p.board=[[],[],[]];p.dis=[];p.hand=[];p.sub=false;p.pending=null;p.out=false});
+ // un déconnecté ne reçoit pas de cartes ; un joueur au repos le remplace
+ const ici=G.P.filter(p=>!p.absent).length;G.P.forEach(p=>{if(G.P.length<=3)p.off=false;if(p.absent){p.off=true;p.f=null}});
+ for(const p of G.P)if(p.off&&!p.absent&&G.P.filter(q=>!q.off).length<Math.min(garde?2:3,ici))p.off=false;
  G.P.forEach(p=>{if(p.f&&!p.off){p.hand=sortHand(deal(p.f.n));if(p.bot)botAct(p)}});
  nextTurn()}
 function nextTurn(){const n=G.P.length;G.cur=null;
- for(let k=1;k<=n;k++){const i=(G.pos+k)%n,p=G.P[i];if(!p.off&&!p.f&&count(p)<13){G.pos=i;G.cur=i;p.hand=sortHand(deal(count(p)===0?5:3));break}}
+ for(let k=1;k<=n;k++){const i=(G.pos+k)%n,p=G.P[i];if(!p.off&&!p.out&&!p.f&&count(p)<13){G.pos=i;G.cur=i;p.hand=sortHand(deal(count(p)===0?5:3));break}}
  if(G.cur===null&&G.P.every(p=>p.off||!p.f||p.sub)){G.P.forEach(p=>{if(p.f&&p.pending){p.board=p.pending;p.pending=null}});return finish()}
  publish();botLater()}
 const botLater=()=>{};
@@ -62,24 +69,24 @@ function submit(i,cards){const p=G.P[i];if(!p||G.done||p.sub||p.off||!(p.f||i===
  if(p.f){p.pending=b;p.sub=true;p.dis.push(...p.hand.filter(c=>!used.has(c)));p.hand=[];
    if(G.cur===null&&G.P.every(q=>q.off||!q.f||q.sub)){nextTurn()}else publish();return true}
  place(p,b);nextTurn();return true}
-function finish(){G.done=true;G.fin=Date.now();G.cur=null;const J=G.P.map(p=>judge(p.board));if(G.nb)J.forEach(j=>j.roy=0);const pts=G.P.map(()=>0),lines=[];
+function finish(){G.done=true;G.fin=Date.now();G.cur=null;const J=G.P.map(juge);if(G.nb)J.forEach(j=>j.roy=0);const pts=G.P.map(()=>0),lines=[];
  for(let a=0;a<J.length;a++)for(let b=a+1;b<J.length;b++){if(G.P[a].off||G.P[b].off)continue;const s=duel(J[a],J[b]);pts[a]+=s;pts[b]-=s;lines.push(G.P[a].name+' / '+G.P[b].name+' : '+sign(s))}
  G.P.forEach((p,i)=>{p.score+=pts[i];if(!p.off)p.f=fantasy(J[i],p.f,G.mode,G.rs);p.hand=[]});
- G.res={lines,rows:G.P.map((p,i)=>({n:p.name,off:p.off,pts:pts[i],foul:!p.off&&J[i].foul,roy:p.off?0:J[i].roy,fan:p.f?p.f.n:0}))};
+ G.res={lines,rows:G.P.map((p,i)=>({n:p.name,off:p.off,pts:pts[i],foul:!p.off&&J[i].foul,out:!!p.out,roy:p.off?0:J[i].roy,fan:p.f?p.f.n:0}))};
  saveGame({id:G.id,r:G.rounds,p:G.P.map(p=>({n:p.name,s:p.score}))});publish()}
 function viewOf(i){const me=G.P[i];return{t:'game',me:i,id:G.id,round:G.rounds,done:G.done,reste:G.done&&G.fin?Math.max(0,20000-(Date.now()-G.fin)):null,res:G.res,cur:G.cur,need:needOf(me,i),nb:G.nb,pv:G.pv,hand:me.sub?[]:me.hand,
  wait:G.P.filter(p=>p.f&&!p.sub&&!p.off).map(p=>p.name),
  P:G.P.map((p,j)=>{let b=(j===i||me.sub)&&p.pending?p.pending:p.board;
   // Fantasy validée : plus de retour possible, on peut donc voir les jeux des autres
   if(j!==i&&!p.off&&!G.done&&!me.sub&&(p.f||(me.f&&!me.off)))b=(p.f?[[],[],[]]:b).map((r,k)=>p.f?Array(CAP[k]).fill(-1):r.map(()=>-1));
-  return{name:p.name,bot:!!p.bot,late:!!p.late,off:p.off,score:p.score,fan:p.f?p.f.n:0,board:b}})}}
+  return{name:p.name,bot:!!p.bot,late:!!p.late,off:p.off,out:!!p.out,score:p.score,fan:p.f?p.f.n:0,board:b}})}}
 
 const HAND=(c,h)=>{const N=['2','3','4','5','6','7','8','9','10','Valet','Dame','Roi','As'],PL=['2','3','4','5','6','7','8','9','10','Valets','Dames','Rois','As'],de=(h===12?'d’':'de ')+PL[h];
  return['carte haute '+N[h],'paire '+de,'double paire','brelan '+de,'suite','couleur','full','carré '+de,h===12?'quinte flush royale':'quinte flush'][c]};
 // résumé d'une donne terminée, pour l'historique du groupe
-function summary(){const J=G.P.map(p=>judge(p.board)),d=[];let best=null;
+function summary(){const J=G.P.map(juge),d=[];let best=null;
  for(let a=0;a<J.length;a++)for(let b=a+1;b<J.length;b++)if(!G.P[a].off&&!G.P[b].off)d.push([G.P[a].name,G.P[b].name,G.nb?duel({...J[a],roy:0},{...J[b],roy:0}):duel(J[a],J[b])]);
  J.forEach((j,i)=>{if(!G.P[i].off&&!j.foul)j.v.forEach((v,k)=>{const pts=bonus(v,k);if(pts&&(!best||pts>best.pts))best={n:G.P[i].name,pts,t:HAND(v[0],v[1])+' ('+['haut','milieu','bas'][k]+')'}})});
  return{id:G.id,r:G.rounds,p:G.P.map(p=>({n:p.name,s:p.score})),pv:G.pv||0,data:{d,best}}}
 const setG=g=>{G=g},botTurn=()=>{const p=G.P[G.cur];place(p,botAct(p));nextTurn()};
-export{summary,setG,newRound,submit,botTurn,viewOf,newId,clean};
+export{summary,setG,forfeit,newRound,submit,botTurn,viewOf,newId,clean};
