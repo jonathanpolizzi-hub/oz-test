@@ -202,8 +202,14 @@ Deno.serve(async (req) => {
       if (error) throw error;
       return out(row ? { view: watch(row.state) } : { error: "gone" });
     }
+    // les donnes terminées d'une table : lecture seule
+    if (b.a === "hist") {
+      const { data: row, error } = await tables().select("state").eq("code", String(b.code)).maybeSingle();
+      if (error) throw error;
+      return out(row ? { hist: row.state.G?.hist || [] } : { error: "gone" });
+    }
     for (let essai = 0; essai < 4; essai++) {
-      const { data: row, error } = await tables().select("state,version").eq("code", String(b.code)).maybeSingle();
+      const { data: row, error } = await tables().select("state,version").eq("code", String(b.code)).eq("code", String(b.code)).maybeSingle();
       if (error) throw error;
       if (!row) return out({ error: "gone" });
       const T = row.state;

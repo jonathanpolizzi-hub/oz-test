@@ -67,6 +67,11 @@ body.playing{touch-action:manipulation}#msg{min-height:1.4em}#warn{margin:2px 0 
 #gros[hidden]{display:none}
 #gros b{width:220px;height:220px;border-radius:50%;background:#fff;color:#0b1526;display:flex;align-items:center;justify-content:center;font-size:140px;font-weight:800;box-shadow:0 12px 40px rgba(0,0,0,.5);animation:gros .4s ease-out}
 @keyframes gros{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+#hist{position:fixed;inset:0;z-index:40;overflow-y:auto;background:#0b1526;color:#fff;padding:12px 10px 80px}
+#hist[hidden]{display:none}
+#hist h2{font-size:22px;margin:18px 0 6px}#hist .h{background:#ffffff14;border-radius:16px;padding:10px;margin-bottom:8px}
+#hist .h .who{display:flex;justify-content:space-between;font-weight:700;margin-bottom:6px}#hist .row{gap:3px;margin-bottom:2px;padding:0}#hist .c{width:44px;height:62px;border-radius:4px}
+#hist .w{font-size:14px;font-weight:700;color:#ffd60a;margin-top:6px}
 </style></head><body>
 <h1>Poker chinois ♠</h1>
 <button id="theme" aria-label="Changer le plateau">🎨</button>
@@ -101,7 +106,7 @@ body.playing{touch-action:manipulation}#msg{min-height:1.4em}#warn{margin:2px 0 
 </details>
 </div>
 <div id="join" class="panel" hidden><div id="jform"><p style="margin-bottom:8px">Tu es invité à la table</p><input id="jname" placeholder="Ton prénom" maxlength="12"><button class="blue big" id="jbtn">Jouer</button><button type="button" class="big" id="wbtn">👀 Juste regarder</button></div><p id="jmsg"></p></div>
-<div id="watch" hidden><p id="wtitle" style="font-weight:700;margin:6px 0"></p><div id="wopp"></div><div id="wres" class="panel" hidden></div><a href="./#jouer" class="lien" style="display:block;color:inherit;margin-top:10px">Arrêter de regarder</a></div>
+<div id="watch" hidden><p id="wtitle" style="font-weight:700;margin:6px 0"></p><div id="wopp"></div><div id="wres" class="panel" hidden></div><button type="button" class="big voir">🗂️ Donnes précédentes</button><a href="./#jouer" class="lien" style="display:block;color:inherit;margin-top:10px">Arrêter de regarder</a></div>
 <div id="lobby" class="panel" hidden><p id="ltitle" style="margin-bottom:6px;font-size:18px;font-weight:700"></p><div id="plist" style="margin:8px 0"></div><p id="lwait" hidden style="margin-bottom:8px"></p>
 <button class="blue big" id="go">▶️ Jouer maintenant</button>
 <div id="pals"></div><div id="invbox"><a id="wa" target="_blank" rel="noopener">Envoyer par WhatsApp</a>
@@ -118,10 +123,12 @@ body.playing{touch-action:manipulation}#msg{min-height:1.4em}#warn{margin:2px 0 
 <p id="warn" class="foul" style="font-weight:700;font-size:14px"></p>
 <button class="blue big" id="next" hidden>Donne suivante</button>
 <div id="res" class="panel" hidden></div>
+<button type="button" class="big voir" hidden>🗂️ Donnes précédentes</button>
 <details><summary>Options de la partie</summary>
 <button id="quit" style="margin-top:6px">Terminer la partie</button>
 </details>
 </div>
+<div id="hist" hidden><button type="button" class="blue big" id="hclose">Fermer</button><div id="hlist"></div></div>
 <button id="aide" aria-label="Voir les points (rester appuyé)">♠</button>
 <div id="bareme" hidden></div>
 <script src="commun.js"></script>
@@ -330,11 +337,11 @@ function apply(d){if(d.error){if(d.error==='gone'||d.error==='inconnu'){if(T?.co
  if(v.t==='lobby')return drawLobby(v);
  setView(v);
  if(v.bot){const cur=v.cur;tickT=setTimeout(function go(){act('tick',{cur}).then(d=>{if(online&&V&&V.bot&&V.cur===cur&&!d.changed)tickT=setTimeout(go,3000)})},v.host?800:2500)}}
-function listen(){online=true;keep(T.code);history.replaceState(null,'',location.pathname+'?t='+T.code);
+function listen(){online=true;document.querySelector('#table .voir').hidden=false;keep(T.code);history.replaceState(null,'',location.pathname+'?t='+T.code);
  clearInterval(pollT);pollT=setInterval(()=>{if(!document.hidden)act('get')},3000);
  if(window.supabase){sb=sb||supabase.createClient(URL_SB,KEY);ping=sb.channel('pc-'+T.code);ping.on('broadcast',{event:'ping'},()=>act('get'));if(ping.presenceState)ping.on('presence',{event:'sync'},seeWho);ping.subscribe(st=>{if(st==='SUBSCRIBED')track()})}
  if(T.key&&AMIS.get())AMIS.act('seat',{code:T.code,pid:T.id,seat:T.key})}
-function stop(){online=false;clearInterval(pollT);clearTimeout(tickT);if(sb)sb.removeAllChannels();ping=null;lastVer=0;V=null;T=null;here={};myName=''}
+function stop(){online=false;document.querySelector("#table .voir").hidden=true;clearInterval(pollT);clearTimeout(tickT);if(sb)sb.removeAllChannels();ping=null;lastVer=0;V=null;T=null;here={};myName=''}
 function drawLobby(v){document.body.classList.remove('playing');show([...HOME,'table','join'],false);$('lobby').hidden=false;
  const link=location.origin+location.pathname+'?t='+T.code;
  if($('qr').dataset.c!==T.code){$('qr').dataset.c=T.code;$('qr').innerHTML='';if(window.QRCode)new QRCode($('qr'),{text:link,width:170,height:170});$('copy').textContent='Copier le lien'}
@@ -380,7 +387,7 @@ let leaving=0;const hold=()=>location.href=location.pathname+'#jouer';
 window.onBack=()=>{if(online&&!$('lobby').hidden){hold();return true}if($('table').hidden||!V)return false;if(online){hold();return true}
  if(!leaving){leaving=1;$('back').textContent='Quitter ? Touche encore';setTimeout(()=>{leaving=0;$('back').textContent='‹ Retour'},3000)}else{leaving=0;$('back').textContent='‹ Retour';home()}return true};
 $('q').onclick=()=>$('help').hidden=!$('help').hidden;
-$('start').onclick=()=>{online=false;isGuest=false;const names=['Toi','Léa','Max','Zoé','Tom'].map((d,i)=>{const v=clean($('n'+i)?.value||'');if($('n'+i))try{localStorage.setItem('pcj-n'+i,v)}catch(e){}return v||d});
+$('start').onclick=()=>{online=false;document.querySelector('#table .voir').hidden=true;isGuest=false;const names=['Toi','Léa','Max','Zoé','Tom'].map((d,i)=>{const v=clean($('n'+i)?.value||'');if($('n'+i))try{localStorage.setItem('pcj-n'+i,v)}catch(e){}return v||d});
  G={id:Date.now(),rounds:0,mode:+$('fm').value,rs:+$('rs').value,nb:false,pv:pvRead(),P:Array.from({length:+$('nb').value+1},(_,i)=>({id:i?null:'host',name:names[i],bot:i>0,score:0,f:null}))};newRound()};
 $('next').onclick=()=>{if(online)act('next');else newRound();scrollTo(0,0)};
 async function home(){if(online){const host=!isGuest,code=T.code;if(host){const r=await api('end').catch(()=>null);if(!r){$('msg').textContent='Connexion perdue, réessaie.';return}ping?.send({type:'broadcast',event:'ping',payload:{}})}drop(code);setTimeout(()=>location.href=location.pathname+'#jouer',250);return}
@@ -392,6 +399,12 @@ $('jbtn').onclick=async()=>{const v=clean($('jname').value);if(!v)return $('jnam
  if(tables().length>=MAX){$('jmsg').innerHTML=FULL+'<br><a href="./#jouer" style="color:inherit">Voir mes parties</a>';return}
  T={code:table};const err=await enter('join',{name:v});if(err){$('jmsg').textContent=err==='full'?'La table est complète (5 joueurs).':err==='gone'?'Cette table n’existe plus.':'Serveur injoignable, recharge la page.'}};
 // spectateur : on regarde ce qui est posé, sans prendre de place
+// les donnes précédentes : cartes de chacun et raison de la Fantasy
+async function histoire(){$('hlist').innerHTML='<h2>Chargement…</h2>';$('hist').hidden=false;$('hist').scrollTop=0;
+ const d=await fetch(FN,{method:'POST',headers:{'content-type':'application/json',apikey:KEY},body:JSON.stringify({a:'hist',code:online?T.code:table})}).then(r=>r.json()).catch(()=>null);
+ if(!d||!d.hist){$('hlist').innerHTML='<h2>Impossible de charger, réessaie.</h2>';return}
+ $('hlist').innerHTML=d.hist.length?d.hist.slice().reverse().map(h=>'<h2>Donne '+h.r+'</h2>'+h.p.map(q=>'<div class="h"><div class="who"><span>'+clean(q.n)+(q.fan?' ✨'+q.fan:'')+'</span><span>'+(q.foul?'a sauté · ':'')+sign(q.s)+' pts</span></div>'+q.b.map(r=>'<div class="row">'+r.map(c=>face(c)).join('')+'</div>').join('')+(q.why?'<p class="w">'+q.why+'</p>':'')+'</div>').join('')).join(''):'<h2>Aucune donne terminée pour l’instant.</h2>'}
+document.querySelectorAll('.voir').forEach(b=>b.onclick=histoire);$('hclose').onclick=()=>{$('hist').hidden=true};
 async function watchPoll(){const d=await fetch(FN,{method:'POST',headers:{'content-type':'application/json',apikey:KEY},body:JSON.stringify({a:'watch',code:table})}).then(r=>r.json()).catch(()=>null);
  if(!d)return;if(d.error){$('wtitle').textContent=d.error==='gone'?'La partie est terminée.':'Connexion impossible';$('wopp').innerHTML='';$('wopp')._h='';$('wres').hidden=true;return}
  const v=d.view;if(v.t==='lobby'){$('wtitle').textContent='👀 La partie n’a pas encore commencé';return}

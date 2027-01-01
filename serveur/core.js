@@ -17,6 +17,14 @@ function judge(b){const v=b.map(val),foul=cmp(v[0],v[1])>0||cmp(v[1],v[2])>0;ret
 function duel(a,b){if(a.foul&&b.foul)return 0;if(a.foul)return -6-b.roy;if(b.foul)return 6+a.roy;return[0,1,2].reduce((s,k)=>s+cmp(a.v[k],b.v[k]),0)+a.roy-b.roy}
 function fantasy(j,was,mode,rs){const[t,m,b]=j.v;if(j.foul||mode===0)return null;if(was)return rs!==0&&was.s<2&&(m[0]>=6||b[0]>=7)?{n:14,s:2}:null;
  if(t[0]===3||(t[0]===1&&t[1]>=10))return{n:mode===1?14:t[0]===3?17:t[1]+4,s:1};return null}
+// explication en clair de la Fantasy, à partir de la décision déjà prise
+function why(j,was,now,mode,rs){if(mode===0)return'';const t=j.v[0];
+ if(!was)return now?'Entre en Fantasy : '+(t[0]===3?'brelan':'paire de Dames ou mieux')+' en haut':'';
+ if(j.foul)return'En Fantasy, a sauté : c’est fini';
+ if(now)return'2e Fantasy : '+(j.v[2][0]>=7?'carré ou mieux en bas':'full ou mieux au milieu');
+ if(rs===0)return'Fantasy finie (rester : non)';
+ if(was.s>=2)return'Déjà 2 Fantasy de suite : jamais 3';
+ return'Pas de 2e Fantasy : il fallait full au milieu ou carré en bas'}
 // joueurs fictifs : essaient des placements et imaginent la suite
 const strength=(v,k)=>(v[0]*13+(v[1]??0))*[.02,.03,.04][k];
 function placements(cards,board,need){const out=[];(function go(i,b,used){if(used===need){out.push(b);return}if(i>=cards.length||cards.length-i<need-used)return;
@@ -71,7 +79,10 @@ function submit(i,cards){const p=G.P[i];if(!p||G.done||p.sub||p.off||!(p.f||i===
  place(p,b);nextTurn();return true}
 function finish(){G.done=true;G.fin=Date.now();G.cur=null;const J=G.P.map(juge);if(G.nb)J.forEach(j=>j.roy=0);const pts=G.P.map(()=>0),lines=[];
  for(let a=0;a<J.length;a++)for(let b=a+1;b<J.length;b++){if(G.P[a].off||G.P[b].off)continue;const s=duel(J[a],J[b]);pts[a]+=s;pts[b]-=s;lines.push(G.P[a].name+' / '+G.P[b].name+' : '+sign(s))}
+ const avant=G.P.map(p=>p.f);
  G.P.forEach((p,i)=>{p.score+=pts[i];if(!p.off)p.f=fantasy(J[i],p.f,G.mode,G.rs);p.hand=[]});
+ // les dernières donnes, pour pouvoir vérifier après coup (cartes et raison de la Fantasy)
+ G.hist=[...(G.hist||[]),{r:G.rounds,p:G.P.flatMap((p,i)=>p.off?[]:[{n:p.name,s:pts[i],b:p.board.map(x=>x.slice()),foul:J[i].foul,fan:p.f?p.f.n:0,why:why(J[i],avant[i],p.f,G.mode,G.rs)}])}].slice(-15);
  G.res={lines,rows:G.P.map((p,i)=>({n:p.name,off:p.off,pts:pts[i],foul:!p.off&&J[i].foul,out:!!p.out,roy:p.off?0:J[i].roy,fan:p.f?p.f.n:0}))};
  saveGame({id:G.id,r:G.rounds,p:G.P.map(p=>({n:p.name,s:p.score}))});publish()}
 function viewOf(i){const me=G.P[i];return{t:'game',me:i,id:G.id,round:G.rounds,done:G.done,reste:G.done&&G.fin?Math.max(0,20000-(Date.now()-G.fin)):null,res:G.res,cur:G.cur,need:needOf(me,i),nb:G.nb,pv:G.pv,hand:me.sub?[]:me.hand,
