@@ -63,6 +63,10 @@ body:not(.playing) #aide{display:none}
 .dot{display:inline-block;width:9px;height:9px;border-radius:9px;margin-right:5px;background:#000;border:1px solid #fff9;vertical-align:1px}.dot.on{background:#30d158;border-color:#30d158}.dot.pause{background:#ff9f0a;border-color:#ff9f0a}
 body.playing{touch-action:manipulation}#msg{min-height:1.4em}#warn{margin:2px 0 8px}#warn:empty{display:none}
 .partie{display:flex;gap:8px;margin-bottom:8px}.partie a{flex:1;min-width:0;text-decoration:none;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px}.partie button{width:auto;max-width:40%;margin:0;padding:8px 14px;background:var(--panel);color:var(--ink);box-shadow:none;font-size:15px;border:1px solid var(--line);border-radius:14px}
+#gros{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;pointer-events:none}
+#gros[hidden]{display:none}
+#gros b{width:220px;height:220px;border-radius:50%;background:#fff;color:#0b1526;display:flex;align-items:center;justify-content:center;font-size:140px;font-weight:800;box-shadow:0 12px 40px rgba(0,0,0,.5);animation:gros .4s ease-out}
+@keyframes gros{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
 </style></head><body>
 <h1>Poker chinois ♠</h1>
 <button id="theme" aria-label="Changer le plateau">🎨</button>
@@ -208,7 +212,7 @@ function finish(){G.done=true;G.cur=null;const J=G.P.map(p=>judge(p.board));if(G
  G.P.forEach((p,i)=>{p.score+=pts[i];if(!p.off)p.f=fantasy(J[i],p.f,G.mode,G.rs);p.hand=[]});
  G.res={lines,rows:G.P.map((p,i)=>({n:p.name,off:p.off,pts:pts[i],foul:!p.off&&J[i].foul,roy:p.off?0:J[i].roy,fan:p.f?p.f.n:0}))};
  publish()}
-function viewOf(i){const me=G.P[i];return{t:'game',me:i,id:G.id,round:G.rounds,done:G.done,res:G.res,cur:G.cur,need:needOf(me,i),nb:G.nb,pv:G.pv,hand:me.sub?[]:me.hand,
+function viewOf(i){const me=G.P[i];return{t:'game',me:i,id:G.id,round:G.rounds,done:G.done,reste:G.done&&G.fin?Math.max(0,20000-(Date.now()-G.fin)):null,res:G.res,cur:G.cur,need:needOf(me,i),nb:G.nb,pv:G.pv,hand:me.sub?[]:me.hand,
  wait:G.P.filter(p=>p.f&&!p.sub&&!p.off).map(p=>p.name),
  P:G.P.map((p,j)=>{let b=(j===i||me.sub)&&p.pending?p.pending:p.board;
   // Fantasy validée : plus de retour possible, on peut donc voir les jeux des autres
@@ -232,8 +236,12 @@ function dealSound(n,ac=AC){if(!ac||!n)return;if(!SONS.length){wait=n;loadSons(a
  for(let k=0;k<n;k++){const src=ac.createBufferSource();src.buffer=SONS[(k+(Math.random()*8|0))%SONS.length];src.playbackRate.value=1.05+Math.random()*.1;src.connect(ac.destination);src.start(ac.currentTime+.03+k*(n>5?.09:.17))}}
 // compte à rebours avant la donne suivante (c'est le serveur qui la distribue)
 let finVu=0,finCle='';
-function autoTxt(){const k=V.id+':'+V.round;if(finCle!==k){finCle=k;finVu=Date.now()}const s=Math.ceil(20-(Date.now()-finVu)/1000);return s>0?'Donne suivante dans '+s+' s':'Distribution…'}
-setInterval(()=>{const a=document.getElementById('auto');if(a&&online&&V&&V.done)a.textContent=autoTxt()},500);
+function autoTxt(){const k=V.id+':'+V.round;if(finCle!==k){finCle=k;finVu=Date.now()-(20000-(V.reste??20000))}const s=Math.ceil(20-(Date.now()-finVu)/1000);return s>0?'Donne suivante dans '+s+' s':'Distribution…'}
+// grand décompte 5 4 3 2 1 au milieu de l'écran
+const gros=document.createElement('div');gros.id='gros';gros.hidden=true;document.body.appendChild(gros);
+setInterval(()=>{const a=document.getElementById('auto'),fin=online&&V&&V.done;if(a&&fin)a.textContent=autoTxt();
+  const s=fin&&a?Math.ceil(20-(Date.now()-finVu)/1000):0,t=s>=1&&s<=5?String(s):'';
+  gros.hidden=!t;if(gros.textContent!==t){gros.textContent='';if(t){const e=document.createElement('b');e.textContent=t;gros.appendChild(e)}}},200);
 function setView(v){V=v;document.body.classList.add('playing','nav-top');$('back').hidden=false;const key=v.id+':'+v.round+':'+v.hand.join();if(key!==vkey){vkey=key;put=[];sel=null;$('hand').style.minHeight='';if(!v.done)dealSound(v.hand.length)}
  show([...HOME,'lobby','join'],false);$('table').hidden=false;if(v.done)remember();render()}
 // on ne redessine que ce qui change, et les images de cartes déjà affichées sont réutilisées (pas de clignotement)

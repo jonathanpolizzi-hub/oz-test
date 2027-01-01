@@ -67,7 +67,7 @@ function finish(){G.done=true;G.fin=Date.now();G.cur=null;const J=G.P.map(p=>jud
  G.P.forEach((p,i)=>{p.score+=pts[i];if(!p.off)p.f=fantasy(J[i],p.f,G.mode,G.rs);p.hand=[]});
  G.res={lines,rows:G.P.map((p,i)=>({n:p.name,off:p.off,pts:pts[i],foul:!p.off&&J[i].foul,roy:p.off?0:J[i].roy,fan:p.f?p.f.n:0}))};
  saveGame({id:G.id,r:G.rounds,p:G.P.map(p=>({n:p.name,s:p.score}))});publish()}
-function viewOf(i){const me=G.P[i];return{t:'game',me:i,id:G.id,round:G.rounds,done:G.done,res:G.res,cur:G.cur,need:needOf(me,i),nb:G.nb,pv:G.pv,hand:me.sub?[]:me.hand,
+function viewOf(i){const me=G.P[i];return{t:'game',me:i,id:G.id,round:G.rounds,done:G.done,reste:G.done&&G.fin?Math.max(0,20000-(Date.now()-G.fin)):null,res:G.res,cur:G.cur,need:needOf(me,i),nb:G.nb,pv:G.pv,hand:me.sub?[]:me.hand,
  wait:G.P.filter(p=>p.f&&!p.sub&&!p.off).map(p=>p.name),
  P:G.P.map((p,j)=>{let b=(j===i||me.sub)&&p.pending?p.pending:p.board;
   // Fantasy validée : plus de retour possible, on peut donc voir les jeux des autres
