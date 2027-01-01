@@ -242,15 +242,16 @@ let loading=null;
 function loadSons(ac=AC){return loading=loading||Promise.all(DATA.map(p=>p.then(a=>a&&new Promise(ok=>ac.decodeAudioData(a.slice(0),ok,()=>ok(null)))))).then(l=>{SONS=l.filter(Boolean);if(wait){const n=wait;wait=0;dealSound(n,ac)}return SONS})}
 function dealSound(n,ac=AC){if(!ac||!n)return;if(!SONS.length){wait=n;loadSons(ac);return}
  for(let k=0;k<n;k++){const src=ac.createBufferSource();src.buffer=SONS[(k+(Math.random()*8|0))%SONS.length];src.playbackRate.value=1.05+Math.random()*.1;src.connect(ac.destination);src.start(ac.currentTime+.03+k*(n>5?.09:.17))}}
-// compte à rebours avant la donne suivante (c'est le serveur qui la distribue)
+// compte à rebours avant la donne suivante (en ligne c'est le serveur qui la distribue, contre les bots c'est la page)
 let finVu=0,finCle='';
 function autoTxt(){const k=V.id+':'+V.round;if(finCle!==k){finCle=k;finVu=Date.now()-(20000-(V.reste??20000))}const s=Math.ceil(20-(Date.now()-finVu)/1000);return s>0?'Donne suivante dans '+s+' s':'Distribution…'}
 // grand décompte 5 4 3 2 1 au milieu de l'écran
 const gros=document.createElement('div');gros.id='gros';gros.hidden=true;document.body.appendChild(gros);
-setInterval(()=>{const a=document.getElementById('auto'),fin=online&&V&&V.done;if(a&&fin)a.textContent=autoTxt();
+setInterval(()=>{const a=document.getElementById('auto'),fin=V&&V.done&&!$('table').hidden;if(a&&fin)a.textContent=autoTxt();
   const s=fin&&a?Math.ceil(20-(Date.now()-finVu)/1000):0,t=s>=1&&s<=5?String(s):'';
-  gros.hidden=!t;if(gros.textContent!==t){gros.textContent='';if(t){const e=document.createElement('b');e.textContent=t;gros.appendChild(e)}}},200);
-function setView(v){V=v;document.body.classList.add('playing','nav-top');$('back').hidden=false;const key=v.id+':'+v.round+':'+v.hand.join();if(key!==vkey){vkey=key;put=[];sel=null;$('hand').style.minHeight='';if(!v.done)dealSound(v.hand.length)}
+  gros.hidden=!t;if(gros.textContent!==t){gros.textContent='';if(t){const e=document.createElement('b');e.textContent=t;gros.appendChild(e)}}
+  if(!online&&fin&&a&&Date.now()-finVu>=20000){finCle='';newRound();scrollTo(0,0)}},200);
+function setView(v){V=v;if(!v.done)finCle='';document.body.classList.add('playing','nav-top');$('back').hidden=false;const key=v.id+':'+v.round+':'+v.hand.join();if(key!==vkey){vkey=key;put=[];sel=null;$('hand').style.minHeight='';if(!v.done)dealSound(v.hand.length)}
  show([...HOME,'lobby','join'],false);$('table').hidden=false;if(v.done)remember();render()}
 // on ne redessine que ce qui change, et les images de cartes déjà affichées sont réutilisées (pas de clignotement)
 const imgs={};
@@ -267,8 +268,8 @@ function render(){const me=V.P[V.me];
  const n=V.need,k=put.length;$('ok').hidden=V.done;$('ok').style.visibility=n?'':'hidden';$('ok').disabled=k!==n;
  $('msg').textContent=V.done?'Fin de la donne':me.off?(V.cur!=null?'Au tour de '+clean(V.P[V.cur].name)+'…':'En attente des joueurs…'):!n?(V.cur!=null&&V.cur!==V.me?'Au tour de '+clean(V.P[V.cur].name)+'…':'En attente de '+V.wait.map(clean).join(' et ')+'…'):k<n?(me.fan?'Fantasy : pose 13 cartes ('+k+'/13)':n===5?'À toi ! Glisse tes 5 cartes ('+k+'/5)':'À toi ! 2 cartes, la 3e est jetée ('+k+'/2)'):'Tu peux valider';
  $('warn').textContent=V.done||me.fan&&!put.length?'':risk([0,1,2].map(k=>[...me.board[k].filter(c=>c>=0),...put.filter(x=>x.k===k).map(x=>x.c)]));
- $('res').hidden=!V.done;$('next').hidden=!V.done||online;
- if(V.done)$('res').innerHTML=V.res.rows.map(r=>r.off?'<p>'+clean(r.n)+' : se reposait</p>':'<p><b>'+clean(r.n)+' : '+sign(r.pts)+(V.pv?' ('+PC.money(r.pts*V.pv)+')':'')+'</b>'+(r.foul?' <span class="foul">a sauté</span>':r.roy?' (combinaisons : '+r.roy+')':'')+(r.fan?' <span class="foul">✨ Fantasy '+r.fan+' cartes</span>':'')+'</p>').join('')+owe()+explain()+(online?'<p id="auto" style="font-size:14px">'+autoTxt()+'</p>':'')}
+ $('res').hidden=!V.done;$('next').hidden=true;
+ if(V.done)$('res').innerHTML=V.res.rows.map(r=>r.off?'<p>'+clean(r.n)+' : se reposait</p>':'<p><b>'+clean(r.n)+' : '+sign(r.pts)+(V.pv?' ('+PC.money(r.pts*V.pv)+')':'')+'</b>'+(r.foul?' <span class="foul">a sauté</span>':r.roy?' (combinaisons : '+r.roy+')':'')+(r.fan?' <span class="foul">✨ Fantasy '+r.fan+' cartes</span>':'')+'</p>').join('')+owe()+explain()+'<p id="auto" style="font-size:14px">'+autoTxt()+'</p>'}
 const ROWS=['Haut','Milieu','Bas'];
 function risk(b){const v=b.map(r=>r.length?val(r):null);let soft='';
  for(const k of[0,1]){const u=v[k],l=v[k+1];if(!u||!l)continue;const full=b[k+1].length===CAP[k+1];
