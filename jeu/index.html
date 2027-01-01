@@ -100,7 +100,8 @@ body.playing{touch-action:manipulation}#msg{min-height:1.4em}#warn{margin:2px 0 
 <p id="install" hidden style="font-size:13px">📲 <b>Installer l’appli (iPhone) :</b> dans Safari, bouton Partager, puis « Sur l’écran d’accueil ».</p>
 </details>
 </div>
-<div id="join" class="panel" hidden><div id="jform"><p style="margin-bottom:8px">Tu es invité à la table</p><input id="jname" placeholder="Ton prénom" maxlength="12"><button class="blue big" id="jbtn">Jouer</button></div><p id="jmsg"></p></div>
+<div id="join" class="panel" hidden><div id="jform"><p style="margin-bottom:8px">Tu es invité à la table</p><input id="jname" placeholder="Ton prénom" maxlength="12"><button class="blue big" id="jbtn">Jouer</button><button type="button" class="big" id="wbtn">👀 Juste regarder</button></div><p id="jmsg"></p></div>
+<div id="watch" hidden><p id="wtitle" style="font-weight:700;margin:6px 0"></p><div id="wopp"></div><div id="wres" class="panel" hidden></div><a href="./#jouer" class="lien" style="display:block;color:inherit;margin-top:10px">Arrêter de regarder</a></div>
 <div id="lobby" class="panel" hidden><p id="ltitle" style="margin-bottom:6px;font-size:18px;font-weight:700"></p><div id="plist" style="margin:8px 0"></div><p id="lwait" hidden style="margin-bottom:8px"></p>
 <button class="blue big" id="go">▶️ Jouer maintenant</button>
 <div id="pals"></div><div id="invbox"><a id="wa" target="_blank" rel="noopener">Envoyer par WhatsApp</a>
@@ -390,6 +391,14 @@ $('cancel').onclick=home;
 $('jbtn').onclick=async()=>{const v=clean($('jname').value);if(!v)return $('jname').focus();try{localStorage.setItem('pcj-n0',v)}catch(e){}$('jform').hidden=true;$('jmsg').textContent='Connexion…';
  if(tables().length>=MAX){$('jmsg').innerHTML=FULL+'<br><a href="./#jouer" style="color:inherit">Voir mes parties</a>';return}
  T={code:table};const err=await enter('join',{name:v});if(err){$('jmsg').textContent=err==='full'?'La table est complète (5 joueurs).':err==='gone'?'Cette table n’existe plus.':'Serveur injoignable, recharge la page.'}};
+// spectateur : on regarde ce qui est posé, sans prendre de place
+async function watchPoll(){const d=await fetch(FN,{method:'POST',headers:{'content-type':'application/json',apikey:KEY},body:JSON.stringify({a:'watch',code:table})}).then(r=>r.json()).catch(()=>null);
+ if(!d)return;if(d.error){$('wtitle').textContent=d.error==='gone'?'La partie est terminée.':'Connexion impossible';$('wopp').innerHTML='';$('wopp')._h='';$('wres').hidden=true;return}
+ const v=d.view;if(v.t==='lobby'){$('wtitle').textContent='👀 La partie n’a pas encore commencé';return}
+ V=v;$('wtitle').textContent=v.done?'👀 Fin de la donne '+v.round:'👀 Donne '+v.round+(v.cur!=null?' · au tour de '+clean(v.P[v.cur].name):'');
+ majZone($('wopp'),v.P.map((p,i)=>p.off?'<p class="sit">😌 '+clean(p.name)+' se repose · '+sign(p.score)+' pts</p>':'<div class="panel mini'+(v.cur===i?' turn':'')+'">'+title(p,v.cur===i)+rowsHTML(p,false)+'</div>').join(''));
+ $('wres').hidden=!v.done;if(v.done)$('wres').innerHTML=v.res.rows.map(r=>r.off?'':'<p><b>'+clean(r.n)+' : '+sign(r.pts)+'</b>'+(r.foul?' <span class="foul">a sauté</span>':'')+'</p>').join('')}
+$('wbtn').onclick=()=>{$('join').hidden=true;$('watch').hidden=false;watchPoll();setInterval(()=>{if(!document.hidden)watchPoll()},2000)};
 $('codego').onclick=()=>{const c=$('codein').value.toLowerCase().replace(/[^a-z0-9]/g,'');if(c)location.href=location.pathname+'?t='+c};
 drawFriends();
 // ---------- mes parties, attente, autre appareil ----------

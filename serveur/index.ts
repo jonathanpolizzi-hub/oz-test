@@ -48,6 +48,14 @@ function view(T, i) {
   const cur = T.G.cur;
   return { ...E.viewOf(i), gr: T.gr, host: i === 0, bot: cur !== null && !!T.G.P[cur].bot };
 }
+// spectateur : seulement les cartes posées ; jamais les mains, ni une Fantasy avant la fin de la donne
+function watch(T) {
+  const G = T.G;
+  if (!G) return { t: "lobby", names: T.players.map((p) => p.name) };
+  return { t: "watch", round: G.rounds, done: G.done, cur: G.cur, pv: G.pv, res: G.done ? { rows: G.res.rows } : null,
+    P: G.P.map((p) => ({ name: p.name, bot: !!p.bot, late: !!p.late, off: p.off, score: p.score, fan: p.f ? p.f.n : 0,
+      board: !G.done && p.f && !p.off ? [3, 5, 5].map((n) => Array(n).fill(-1)) : p.board })) };
+}
 function begin(T) {
   T.G = { id: Date.now(), rounds: 0, mode: T.mode, rs: T.rs, nb: T.nb, pv: T.pv, P: T.players.map((p) => ({ name: p.name, bot: !!p.bot, score: 0, f: null })) };
   E.setG(T.G); E.newRound();
@@ -115,6 +123,12 @@ Deno.serve(async (req) => {
       const { error } = await tables().insert({ code, state: T, version: 1 });
       if (error) throw error;
       return out({ code, id: me.id, key: me.key, ver: 1, view: view(T, 0) });
+    }
+    // regarder une table avec son code : lecture seule, rien n'est enregistré
+    if (b.a === "watch") {
+      const { data: row, error } = await tables().select("state").eq("code", String(b.code)).maybeSingle();
+      if (error) throw error;
+      return out(row ? { view: watch(row.state) } : { error: "gone" });
     }
     for (let essai = 0; essai < 4; essai++) {
       const { data: row, error } = await tables().select("state,version").eq("code", String(b.code)).maybeSingle();
