@@ -220,7 +220,15 @@ function rowsHTML(p,mine){return [0,1,2].map(k=>{const cs=p.board[k],add=mine?pu
  return '<div class="row'+(mine&&sel!=null&&cs.length+add.length<CAP[k]?' can':'')+'" data-k="'+k+'">'+h+'</div>'}).join('')}
 const title=(p,on)=>'<div class="who"><span>'+(online&&!p.bot?dot(p.name):'')+(on?'▶ ':'')+clean(p.name)+(p.fan?' ✨'+p.fan:'')+'</span><span>'+sign(p.score)+' pts'+(V.pv?' · '+PC.money(p.score*V.pv):'')+'</span></div>';
 const left=()=>V.hand.filter(c=>!put.some(x=>x.c===c));
-function setView(v){V=v;document.body.classList.add('playing','nav-top');$('back').hidden=false;const key=v.id+':'+v.round+':'+v.hand.join();if(key!==vkey){vkey=key;put=[];sel=null;$('hand').style.minHeight=''}
+// bruit de distribution : un petit « flip » par carte reçue, fabriqué par le téléphone (aucun fichier)
+let AC=null;const wake=()=>{try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running')AC.resume()}catch(e){}};
+['pointerdown','touchend','click'].forEach(e=>addEventListener(e,wake,{capture:true,passive:true}));
+function dealSound(n,ac=AC){if(!ac||!n)return;const len=Math.round(ac.sampleRate*.09),buf=ac.createBuffer(1,len,ac.sampleRate),d=buf.getChannelData(0);
+ for(let i=0;i<len;i++){const t=i/len;d[i]=(Math.random()*2-1)*Math.min(1,t*25)*Math.pow(1-t,3)}
+ for(let k=0;k<n;k++){const t=ac.currentTime+.03+k*(n>5?.07:.13),src=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();
+  src.buffer=buf;src.playbackRate.value=.9+Math.random()*.25;f.type='bandpass';f.Q.value=.8;f.frequency.setValueAtTime(3200,t);f.frequency.exponentialRampToValueAtTime(1300,t+.09);g.gain.value=.7;
+  src.connect(f);f.connect(g);g.connect(ac.destination);src.start(t)}}
+function setView(v){V=v;document.body.classList.add('playing','nav-top');$('back').hidden=false;const key=v.id+':'+v.round+':'+v.hand.join();if(key!==vkey){vkey=key;put=[];sel=null;$('hand').style.minHeight='';if(!v.done)dealSound(v.hand.length)}
  show([...HOME,'lobby','join'],false);$('table').hidden=false;if(v.done)remember();render()}
 // on ne redessine que ce qui change, et les images de cartes déjà affichées sont réutilisées (pas de clignotement)
 const imgs={};
