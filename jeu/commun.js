@@ -7,6 +7,8 @@ const PC=(()=>{
  const de=r=>(r===12?'d’':'de ')+PL[r];
  const label=(c,h)=>[()=>'carte haute '+N[h],()=>'paire '+de(h),()=>'double paire',()=>'brelan '+de(h),()=>'suite',()=>'couleur',()=>'full',()=>'carré '+de(h),()=>h===12?'quinte flush royale':'quinte flush'][c]();
  const rules=()=>({fm:2,rs:1,pv:0,...get('pcj-rules',{})});
+ // identifiant secret de cet appareil pour le carnet commun
+ const pid=()=>{let v=get('pcj-pid',null);if(!v){v=Array.from(crypto.getRandomValues(new Uint8Array(24)),x=>'abcdefghjkmnpqrstuvwxyz23456789'[x%31]).join('');put('pcj-pid',v)}return v};
  // valeur du point en centimes (0 = on joue pour les points)
  const euro=c=>(c/100).toFixed(2).replace('.',',')+' €',money=c=>(c>0?'+':'')+euro(c);
  function valueSelect(sel,free,value,change){const V=[0,5,10,20,50,100,200];
@@ -36,5 +38,5 @@ const PC=(()=>{
  function groupSelect(sel){const l=groups(),cur=get('pcj-group','');
   sel.innerHTML='<option value="">Sans groupe</option>'+l.map(g=>'<option value="'+g.c+'">Groupe : '+text(g.n)+'</option>').join('')+'<option value="+">Créer ou rejoindre un groupe…</option>';
   sel.value=l.some(g=>g.c===cur)?cur:'';sel.onchange=()=>{if(sel.value==='+')location.href='classement.html#groupes';else put('pcj-group',sel.value)}}
- return{balances,savePay,get,put,label,rules,record,euro,money,valueSelect,debts,call,text,code,groups,addGroup,leave,groupSelect}
+ return{pid,balances,savePay,get,put,label,rules,record,euro,money,valueSelect,debts,call,text,code,groups,addGroup,leave,groupSelect}
 })();

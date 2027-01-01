@@ -318,7 +318,7 @@ function track(){if(ping?.track&&myName)ping.track({n:myName,s:document.hidden?'
 function seeWho(){const s=ping.presenceState(),h={};Object.values(s).flat().forEach(x=>{const n=clean(x.n);if(h[n]!=='on')h[n]=x.s==='pause'?'pause':'on'});here=h;paintDots()}
 addEventListener('visibilitychange',track);
 const publish=()=>setView(viewOf(0));
-async function api(a,extra){const r=await fetch(FN,{method:'POST',headers:{'content-type':'application/json',apikey:KEY},body:JSON.stringify({a,...T,...extra})});return r.json()}
+async function api(a,extra){const r=await fetch(FN,{method:'POST',headers:{'content-type':'application/json',apikey:KEY},body:JSON.stringify({a,pid:PC.pid(),...T,...extra})});return r.json()}
 async function act(a,extra){const code=T?.code;try{const d=await api(a,extra);if(!online||T?.code!==code)return d;if(d.changed)ping?.send({type:'broadcast',event:'ping',payload:{}});apply(d);return d}
  catch(e){$('msg').textContent='Connexion perdue, nouvel essai…';return{error:'net'}}}
 function gone(text){stop();document.body.classList.remove('playing');show([...HOME,'table','lobby'],false);$('join').hidden=false;$('jform').hidden=true;$('jmsg').innerHTML=text+'<br><br><a href="'+location.pathname+'" style="color:inherit">Retour à l’accueil</a>'}

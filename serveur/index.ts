@@ -24,6 +24,63 @@ function cleanGame(g) {
   }
   return { id: g.id, src: g.src === "en ligne" ? "en ligne" : "vraies cartes", r: int(g.r), p: g.p.map((p) => ({ n: txt(p?.n, 14), s: int(p?.s) })), pv: Math.max(0, Math.min(100000, int(g.pv))), rd };
 }
+// ---------- carnet commun : les mêmes comptes pour tous ceux qui jouent ensemble ----------
+const ledger = () => db.from("poker_ledger");
+// identifiant secret de l'appareil : le même joueur même s'il change de pseudo
+const pid = (v) => (/^[a-z0-9]{16,32}$/.test(String(v || "")) ? String(v) : "");
+async function record(T) {
+  if (T.players.some((p) => p.bot)) return;
+  E.setG(T.G);
+  const s = E.summary(), id = String(s.id);
+  const { data: row, error } = await ledger().select("data").eq("id", id).maybeSingle();
+  if (error) throw error;
+  if (row && row.data.r > s.r) return;
+  const p = s.p.map((x, j) => ({ k: T.players[j].pid || T.players[j].id, n: x.n, s: x.s }));
+  const data = { id: s.id, src: "en ligne", r: s.r, pv: s.pv, p, rd: { ...(row?.data.rd || {}), [s.r]: s.data } };
+  const { error: e2 } = await ledger().upsert({ id, data, pids: p.map((x) => x.k), updated_at: new Date().toISOString() });
+  if (e2) throw e2;
+}
+// les lignes de mon cercle : mes parties, et celles de ceux avec qui j'ai joué
+async function circle(me) {
+  const { data: rows, error } = await ledger().select("id,data,pids").limit(5000);
+  if (error) throw error;
+  const known = new Set([me]), mine = new Set();
+  for (let more = true; more;) {
+    more = false;
+    for (const r of rows) if (!mine.has(r) && r.pids.some((k) => known.has(k))) { mine.add(r); r.pids.forEach((k) => known.add(k)); more = true; }
+  }
+  const list = [...mine].sort((a, b) => a.data.id - b.data.id), name = {};
+  for (const r of list) for (const p of r.data.p) name[p.k] = p.n; // le pseudo le plus récent
+  return { list, name };
+}
+async function shown(me) {
+  const { list, name } = await circle(me);
+  return list.map(({ data: g }) => {
+    if (g.pay) return { id: g.id, src: g.src, r: 1, p: [], pay: { from: name[g.pay.fk] || g.pay.from, to: name[g.pay.tk] || g.pay.to, c: g.pay.c } };
+    const now = {};
+    for (const p of g.p) now[p.n] = name[p.k];
+    const rd = {};
+    for (const [k, v] of Object.entries(g.rd)) rd[k] = { d: v.d.map(([a, b, x]) => [now[a] || a, now[b] || b, x]), best: v.best && { ...v.best, n: now[v.best.n] || v.best.n } };
+    return { id: g.id, src: g.src, r: g.r, pv: g.pv, p: g.p.map((p) => ({ n: name[p.k], s: p.s })), rd };
+  }).reverse();
+}
+async function pay(me, game) {
+  if (!game || !Number.isFinite(game.id)) return false;
+  const id = "pay-" + game.id, { list, name } = await circle(me);
+  if (!game.r) {
+    if (!list.some((r) => r.id === id)) return false;
+    const { error } = await ledger().delete().eq("id", id);
+    if (error) throw error;
+    return true;
+  }
+  const g = cleanGame(game), key = (n) => Object.keys(name).find((k) => name[k] === n);
+  if (!g?.pay) return false;
+  const fk = key(g.pay.from), tk = key(g.pay.to);
+  if (!fk || !tk) return false;
+  const { error } = await ledger().upsert({ id, data: { id: g.id, src: "paiement", r: 1, p: [], pay: { ...g.pay, fk, tk } }, pids: [me, fk, tk], updated_at: new Date().toISOString() });
+  if (error) throw error;
+  return true;
+}
 // ajoute ou met à jour une partie dans un groupe (recommence si deux écritures se croisent)
 async function saveInGroup(code, id, make) {
   for (let essai = 0; essai < 4; essai++) {
@@ -125,12 +182,14 @@ Deno.serve(async (req) => {
       if (!game) return out({ error: "partie invalide" }, 400);
       return out({ ok: await saveInGroup(gcode(b.g), game.id, () => game) });
     }
+    if (b.a === "ledger") return out({ games: pid(b.pid) ? await shown(pid(b.pid)) : [] });
+    if (b.a === "lpay") return out({ ok: pid(b.pid) ? await pay(pid(b.pid), b.game) : false });
     if (b.a === "create") {
       // une partie en attente est gardée 7 jours après le dernier coup
       await tables().delete().lt("updated_at", new Date(Date.now() - 7 * 864e5).toISOString());
       const { count } = await tables().select("code", { count: "exact", head: true });
       if (count > 300) return out({ error: "complet" }, 429);
-      const me = { id: E.newId(), key: E.newId(24), name: E.clean(b.name) || "Hôte" };
+      const me = { id: E.newId(), key: E.newId(24), name: E.clean(b.name) || "Hôte", pid: pid(b.pid) };
       let gr = null;
       if (gcode(b.g)) {
         const { data: row } = await groups().select("name").eq("code", gcode(b.g)).maybeSingle();
@@ -157,7 +216,7 @@ Deno.serve(async (req) => {
         if (T.players.length >= 5) return out({ error: "full" });
         let name = E.clean(b.name) || "Invité", n = 2;
         while (T.players.some((p) => p.name === name)) name = E.clean(b.name).slice(0, 10) + " " + n++;
-        me = { id: E.newId(), key: E.newId(24), name };
+        me = { id: E.newId(), key: E.newId(24), name, pid: pid(b.pid) };
         T.players.push(me); i = T.players.length - 1; changed = true;
         // partie déjà commencée : on s'assoit et on joue à partir de la donne suivante
         if (T.G) T.G.P.push({ name, bot: false, score: 0, f: null, off: true, late: true, board: [[], [], []], dis: [], hand: [], sub: false, pending: null });
@@ -167,6 +226,7 @@ Deno.serve(async (req) => {
       if (i < 0) return out({ error: "inconnu" }, 403);
       if (b.a === "end" && i === 0) { await tables().delete().eq("code", b.code); return out({ error: "gone", changed: true }); }
       const here = presence(T, i);
+      if (pid(b.pid) && !T.players[i].pid) { T.players[i].pid = pid(b.pid); here.save = true; }
       if (b.a !== "join") changed = act(T, b, i) || here.changed;
       let ver = row.version;
       // la simple présence est notée sans changer la version : personne n'a rien à redessiner
@@ -180,6 +240,7 @@ Deno.serve(async (req) => {
         if (e2) throw e2;
         if (!data.length) continue; // quelqu'un a joué en même temps : on recommence
         ver++;
+        if (T.G?.done) await record(T).catch((e) => console.error(e)); // le carnet ne doit jamais bloquer la partie
         // donne terminée dans une table de groupe : on l'inscrit dans l'historique partagé
         if (T.gr && T.G?.done && ["put", "tick", "start", "next", "get"].includes(b.a)) {
           E.setG(T.G);

@@ -38,7 +38,8 @@ summary{min-height:56px;padding:16px;border-radius:16px;background:#ffffff1f;fon
 <div id="acc" hidden>
 <div class="p"><h2>Qui doit quoi</h2><div id="debts"></div></div>
 <details id="payd"><summary>Noter un remboursement</summary><select id="pfrom" aria-label="Qui a payé"></select><select id="pto" aria-label="À qui"></select><input id="pamt" inputmode="decimal" placeholder="Montant en €"><button id="pbtn" style="margin:0;background:#d9b45b;color:#1a1305">C’est payé</button><p id="pmsg" class="ex" style="margin:8px 0 0"></p></details>
-<div id="pays"></div></div></div>
+<div id="pays"></div></div>
+<details id="old" hidden><summary>Anciens comptes (ce téléphone)</summary><div id="olddebts"></div></details></div>
 
 <div data-v="classement"><select id="season"></select><div id="out"></div>
 <a class="wa" id="wa" target="_blank" rel="noopener">Envoyer le récap sur WhatsApp</a></div>
@@ -60,15 +61,22 @@ const EXAMPLE=[
  {id:day(11,19),src:'en ligne',pv:50,r:4,p:[{n:'Toi',s:-7},{n:'Léa',s:12},{n:'Max',s:-5}],rd:{1:{d:[['Toi','Léa',-11],['Toi','Max',4],['Léa','Max',1]],best:{n:'Léa',pts:15,t:'quinte flush (bas)'}}}},
  {id:day(10,14),src:'vraies cartes',r:8,p:[{n:'Toi',s:-3},{n:'Léa',s:-8},{n:'Max',s:11}],rd:{1:{d:[['Toi','Léa',3],['Toi','Max',-6],['Léa','Max',-5]],best:{n:'Max',pts:7,t:'paire de Dames (haut)'}}}}];
 let demo=false,pick='';let exPays=[{id:day(11,28),r:1,p:[],pay:{from:'Max',to:'Toi',c:100}}];
-let cur=PC.get('pcj-group',''),shared=[];
-const games=()=>cur?shared:PC.get('pcj-games',[]).filter(g=>g.src!=='test');
+let cur=PC.get('pcj-group',''),shared=[],common=[];
+const local=()=>PC.get('pcj-games',[]).filter(g=>g.src!=='test');
+// hors groupe : le carnet commun du serveur dès qu'il contient quelque chose, sinon ce téléphone
+const games=()=>cur?shared:common.length?common:local();
+const older=()=>{if(cur||!common.length||demo)return[];const ids=new Set(common.map(g=>g.id));return local().filter(g=>!ids.has(g.id))};
+function drawOld(){const l=PC.debts(PC.balances(older()),1);$('old').hidden=!l.length;
+ $('olddebts').innerHTML=l.map((d,i)=>'<div class="l"><div><b>'+esc(d.from)+' → '+esc(d.to)+'</b>doit '+PC.euro(d.c)+'</div><button data-o="'+i+'" style="width:auto;margin:0;padding:8px 14px;font-size:14px">Réglé</button></div>').join('');
+ let sur='';$('olddebts').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=b.dataset.o;if(sur!==i){sur=i;b.textContent='Confirmer ?';return}const d=l[i];PC.savePay({id:Date.now(),src:'paiement',r:1,p:[],pay:{from:d.from,to:d.to,c:d.c}});draw()}}
+async function loadCommon(){const d=await PC.call({a:'ledger',pid:PC.pid()});if(d.games){common=d.games;draw()}}
 function draw(){const real=games(),ex=demo,all=(ex?EXAMPLE:real).filter(g=>!g.pay);
- drawAccounts(ex?[...EXAMPLE,...exPays]:real,ex);
+ drawAccounts(ex?[...EXAMPLE,...exPays]:real,ex);drawOld();
  const list=PC.groups(),g=list.find(x=>x.c===cur);
- $('group').innerHTML='<option value="">Toutes mes parties (ce téléphone)</option>'+list.map(x=>'<option value="'+x.c+'">Groupe : '+esc(x.n)+'</option>').join('');$('group').value=g?cur:'';$('group').hidden=!list.length;$('note').hidden=!list.length;
+ $('group').innerHTML='<option value="">Toutes mes parties (ce téléphone)</option>'+list.map(x=>'<option value="'+x.c+'">Groupe : '+esc(x.n)+'</option>').join('');$('group').value=g?cur:'';$('group').hidden=!list.length;$('note').hidden=!list.length&&!common.length;
  $('gbox').hidden=!g;$('note').dataset.v=g?'accueil comptes classement groupes':'accueil comptes classement';if(g){const link=location.origin+location.pathname+'?g='+g.c;$('gname').textContent='👥 '+g.n;$('gcode').textContent=g.c;
   $('ginv').href='https://wa.me/?text='+encodeURIComponent('Rejoins notre groupe de poker chinois « '+g.n+' » : '+link+' (code : '+g.c+')');$('gcopy').onclick=()=>navigator.clipboard?.writeText(link).then(()=>$('gcopy').textContent='Lien copié ✅')}
- $('note').textContent=g?'Historique partagé : tous les membres voient les mêmes parties.':'Ces parties sont gardées sur ce téléphone seulement.';
+ $('note').textContent=g?'Historique partagé : tous les membres voient les mêmes parties.':common.length?'Carnet commun : les mêmes montants pour tous ceux qui jouent ensemble.':'Ces parties sont gardées sur ce téléphone seulement.';
  const years=[...new Set(all.map(g=>new Date(g.id).getFullYear()))];const prev=pick;
  $('season').innerHTML=years.map(y=>'<option value="'+y+'">Saison '+y+'</option>').join('')+'<option value="all">Depuis toujours</option>';
  if([...$('season').options].some(o=>o.value===prev))$('season').value=prev;
@@ -104,7 +112,9 @@ function drawAccounts(list,ex){shown=ex;const bal=PC.balances(list),pays=list.fi
  $('pays').innerHTML=pays.length?'<div class="p"><h2>Déjà remboursé</h2>'+pays.slice(0,15).map(g=>'<div class="l"><div>'+new Date(g.id).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' · '+esc(g.pay.from)+' a payé <b style="display:inline;font-size:13px">'+PC.euro(g.pay.c)+'</b> à '+esc(g.pay.to)+'</div><button data-del="'+g.id+'" style="width:auto;margin:0;padding:6px 12px;font-size:13px">Annuler</button></div>').join('')+'</div>':''}
 // ajoute ou annule un remboursement : groupe partagé, téléphone, ou exemple
 async function write(x){if(shown){exPays=exPays.filter(g=>g.id!==x.id);if(x.r)exPays.push(x);return true}
- if(!cur){PC.savePay(x);return true}
+ if(!cur){if(!common.length){PC.savePay(x);return true}
+  const d=await PC.call({a:'lpay',pid:PC.pid(),game:x});if(!d.ok){$('pmsg').textContent='Pas enregistré : serveur injoignable, réessaie.';return false}
+  common=common.filter(g=>g.id!==x.id);if(x.r)common.unshift(x);return true}
  const c=cur,d=await PC.call({a:'gput',g:c,game:x});if(!d.ok){$('pmsg').textContent='Pas enregistré : serveur injoignable, réessaie.';return false}
  if(cur===c){shared=shared.filter(g=>g.id!==x.id);if(x.r)shared.unshift(x)}return true}
 $('debts').onclick=e=>{const i=e.target.closest('button')?.dataset.i;if(i==null)return;const d=lines[i];$('pfrom').value=d.from;$('pto').value=d.to;$('pamt').value=(d.c/100).toFixed(2).replace('.',',');$('payd').open=true;$('pmsg').textContent='Vérifie le montant, puis « C’est payé ».';$('pamt').scrollIntoView({block:'center'})};
@@ -115,7 +125,7 @@ $('pbtn').onclick=async()=>{const from=$('pfrom').value,to=$('pto').value,c=Math
 let sure='';$('pays').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const id=b.dataset.del;if(sure!==id){sure=id;b.textContent='Confirmer ?';return}sure='';
  const g=(shown?exPays:games()).find(g=>String(g.id)===id);if(g&&await write({...g,r:0})){$('pmsg').textContent='Remboursement annulé.';draw()}};
 $('season').onchange=()=>{pick=$('season').value;draw()};$('demo').onclick=()=>{demo=!demo;draw()};
-async function open(c,join){cur=c;shared=[];demo=false;PC.put('pcj-group',c);$('state').textContent=c?'Chargement du groupe…':'';draw();if(!c)return;
+async function open(c,join){cur=c;shared=[];demo=false;PC.put('pcj-group',c);$('state').textContent=c?'Chargement du groupe…':'';draw();if(!c)return loadCommon();
  const d=await PC.call({a:'gget',g:c});if(cur!==c)return;
  if(d.error){$('state').textContent=d.error==='gone'?'Ce groupe n’existe pas : vérifie le code.':'Serveur injoignable, réessaie.';if(d.error==='gone'&&join){cur='';PC.put('pcj-group','');draw()}return}
  PC.addGroup({c,n:d.name});shared=d.games.sort((a,b)=>b.id-a.id);$('state').textContent='';draw()}
