@@ -28,14 +28,64 @@ function cleanGame(g) {
 const ledger = () => db.from("poker_ledger");
 // identifiant secret de l'appareil : le même joueur même s'il change de pseudo
 const pid = (v) => (/^[a-z0-9]{16,32}$/.test(String(v || "")) ? String(v) : "");
+// une personne = un seul compte : l'appareil renvoie vers le compte retenu
+async function alias(dev) {
+  const { data } = await db.from("poker_alias").select("who").eq("dev", dev).maybeSingle();
+  return data?.who || dev;
+}
+const link = async (dev, who) => {
+  const { error } = await db.from("poker_alias").upsert({ dev, who });
+  if (error) throw error;
+};
+const low = (n) => String(n || "").trim().toLowerCase();
+// même prénom, parmi ceux qui jouent déjà ensemble, jamais vus tous les deux à la même table = même personne
+async function identities(players, names) {
+  const raw = players.map((p) => p.uid || p.pid || p.id);
+  const known = [];
+  for (const k of raw) known.push(isId(k) ? k : await alias(k));
+  // avec un profil : les parties déjà jouées sur cet appareil lui reviennent
+  for (const p of players) {
+    if (!p.uid || !p.pid) continue;
+    const old = await alias(p.pid);
+    await claim(p.pid, p.uid);
+    if (old !== p.pid && !isId(old)) await claim(old, p.uid);
+  }
+  const rows = [], seen = {};
+  for (const k of known) {
+    const { data, error } = await ledger().select("id,data,pids").contains("pids", [k]).limit(5000);
+    if (error) throw error;
+    for (const r of data) if (!seen[r.id]) { seen[r.id] = 1; rows.push(r); }
+  }
+  const count = {}, name = {};
+  for (const r of rows.sort((a, b) => a.data.id - b.data.id)) for (const p of r.data.p) { count[p.k] = (count[p.k] || 0) + 1; name[p.k] = low(p.n); }
+  const together = (a, b) => rows.some((r) => r.pids.includes(a) && r.pids.includes(b));
+  const taken = new Set(known), out = [];
+  for (let j = 0; j < players.length; j++) {
+    let k = known[j];
+    const same = Object.keys(count).filter((c) => c !== k && !taken.has(c) && name[c] === low(names[j]) && !together(c, k));
+    if (isId(k)) {
+      for (const old of same.filter((c) => !isId(c))) { await claim(old, k); await link(old, k); }
+    } else {
+      const best = same.sort((a, b) => isId(b) - isId(a) || count[b] - count[a])[0];
+      if (best && (isId(best) || count[best] >= (count[k] || 0))) {
+        await claim(k, best); await link(k, best);
+        if (raw[j] !== k) await link(raw[j], best);
+        k = best;
+      }
+    }
+    taken.add(k); out.push(k);
+  }
+  return out;
+}
 async function record(T) {
   if (T.players.some((p) => p.bot)) return;
   E.setG(T.G);
   const s = E.summary(), id = String(s.id);
+  const keys = await identities(T.players.slice(0, s.p.length), s.p.map((x) => x.n));
   const { data: row, error } = await ledger().select("data").eq("id", id).maybeSingle();
   if (error) throw error;
   if (row && row.data.r > s.r) return;
-  const p = s.p.map((x, j) => ({ k: T.players[j].uid || T.players[j].pid || T.players[j].id, n: x.n, s: x.s }));
+  const p = s.p.map((x, j) => ({ k: keys[j], n: x.n, s: x.s }));
   const data = { id: s.id, src: "en ligne", r: s.r, pv: s.pv, p, rd: { ...(row?.data.rd || {}), [s.r]: s.data } };
   const { error: e2 } = await ledger().upsert({ id, data, pids: p.map((x) => x.k), updated_at: new Date().toISOString() });
   if (e2) throw e2;
@@ -66,8 +116,12 @@ async function claim(dev, uid) {
 }
 async function who(b) {
   const uid = await account(b.acc), dev = pid(b.pid);
-  if (uid && dev) await claim(dev, uid);
-  return uid || dev;
+  const same = dev ? await alias(dev) : "";
+  if (uid && dev) {
+    await claim(dev, uid);
+    if (same !== dev && !isId(same)) await claim(same, uid);
+  }
+  return uid || same;
 }
 // seulement les parties où j'ai joué, et les remboursements qui me concernent
 async function mine(me) {
