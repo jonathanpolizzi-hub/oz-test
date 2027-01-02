@@ -479,7 +479,9 @@ wiz();
 let pals=null,asked={},palsAt=0;
 const safeName=t=>String(t??'').replace(/[<>&"']/g,'');
 function drawPals(){const box=$('pals');if(!box)return;
- const list=pals&&pals.friends.length?'<p style="font-weight:700;margin-bottom:8px">Inviter un ami</p>'+pals.friends.map(f=>'<button type="button" data-pal="'+f.id+'">'+(T?.code&&asked[f.id]===T.code?'✅ Invité : ':'👤 ')+safeName(f.name)+(f.notif?' 🔔':'')+'</button>').join(''):'<a href="amis.html" style="display:block;color:inherit;margin-bottom:12px">👥 Ajouter des amis pour les inviter d’une touche</a>';
+ // les connectés d'abord, avec le point vert
+ const friends=[...(pals?.friends||[])].sort((a,b)=>b.online-a.online||a.name.localeCompare(b.name));
+ const list=friends.length?'<p style="font-weight:700;margin-bottom:8px">Inviter un ami</p>'+friends.map(f=>'<button type="button" data-pal="'+f.id+'"><span style="display:inline-block;width:12px;height:12px;border-radius:12px;margin-right:8px;background:'+(f.online?'#30d158':'#9ca3af')+'"></span>'+(T?.code&&asked[f.id]===T.code?'✅ Invité : ':'')+safeName(f.name)+(f.notif?' 🔔':'')+'<small style="display:block;font-size:13px;font-weight:500;opacity:.65">'+(f.online?'Connecté':'Pas connecté')+'</small></button>').join(''):'<a href="amis.html" style="display:block;color:inherit;margin-bottom:12px">👥 Ajouter des amis pour les inviter d’une touche</a>';
  if(box.dataset.h!==list){box.dataset.h=list;box.innerHTML=list}
  const inv=(pals?.invites||[]).map(i=>'<button type="button" class="blue big" data-join="'+i.table+'" data-from="'+i.from+'">🃏 '+safeName(i.name)+' t’invite : jouer</button>').join('');
  if($('invites').innerHTML!==inv)$('invites').innerHTML=inv}
